@@ -1,0 +1,3 @@
+-- Reference data (breeds, animal colors) lives in migrations so that every
+-- environment is reproducible. This file is intentionally empty: demo posts are
+-- project-local development fixtures and are not part of the public seed.
