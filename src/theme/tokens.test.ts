@@ -27,6 +27,12 @@ describe('design tokens', () => {
     expect(motion.easeOut).toEqual([0.2, 0.7, 0.2, 1]);
   });
 
+  it('uses the approved status triad', () => {
+    expect(palette.status.lost).toBe('#F66C46');
+    expect(palette.status.found).toBe('#6C46F6');
+    expect(palette.status.home).toBe('#1A8932');
+  });
+
   it('has no dark palette', () => {
     expect(Object.keys(palette)).not.toContain('dark');
   });

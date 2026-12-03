@@ -18,8 +18,8 @@ export const palette = {
   },
   status: {
     lost: '#F66C46',
-    found: '#22A06B',
-    seen: '#2F6FED',
+    found: '#6C46F6',
+    home: '#1A8932',
   },
   map: {
     ground: '#EFE9DD',
