@@ -1,5 +1,10 @@
 import { Camera, Map } from '@maplibre/maplibre-react-native';
-import type { CameraRef, ViewState, ViewStateChangeEvent } from '@maplibre/maplibre-react-native';
+import type {
+  CameraRef,
+  PressEvent,
+  ViewState,
+  ViewStateChangeEvent,
+} from '@maplibre/maplibre-react-native';
 import { useCallback, useState } from 'react';
 import type { ReactNode, Ref } from 'react';
 import type { NativeSyntheticEvent } from 'react-native';
@@ -21,6 +26,7 @@ type MapCanvasProps = {
   cameraRef?: Ref<CameraRef>;
   onFrame?: () => void;
   onInteractionChange?: (active: boolean) => void;
+  onPress?: (event: NativeSyntheticEvent<PressEvent>) => void;
   onViewStateChange?: (state: ViewState) => void;
 };
 
@@ -29,6 +35,7 @@ export function MapCanvas({
   cameraRef,
   onFrame,
   onInteractionChange,
+  onPress,
   onViewStateChange,
 }: MapCanvasProps) {
   const [status, setStatus] = useState<Status>('loading');
@@ -67,6 +74,9 @@ export function MapCanvas({
         logo={false}
         compass
         tintColor={colors.text}
+        doubleTapZoom={false}
+        doubleTapHoldZoom={false}
+        onPress={onPress}
         onDidFinishLoadingMap={() => setStatus('ready')}
         onDidFailLoadingMap={() => setStatus('error')}
         onDidFinishRenderingFrame={onFrame}

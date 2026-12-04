@@ -1,5 +1,5 @@
-import { MapCanvas } from '@/features/map/map-canvas';
+import { MapScreen } from '@/features/map/map-screen';
 
-export default function MapScreen() {
-  return <MapCanvas />;
+export default function MapTab() {
+  return <MapScreen />;
 }
