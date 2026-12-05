@@ -1,21 +1,49 @@
 import { SymbolView } from 'expo-symbols';
 import { Tabs } from 'expo-router/js-tabs';
 import type { BottomTabBarButtonProps } from 'expo-router/js-tabs';
+import { useEffect } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
-import { colors, radii } from '@/theme/tokens';
+import { useMapUiStore } from '@/stores/map-ui';
+import { easeSheet } from '@/theme/easing';
+import { colors, motion, radii } from '@/theme/tokens';
+
+const FAB_DROP = 12;
 
 function CreateTabButton({ onPress, accessibilityState }: BottomTabBarButtonProps) {
+  const cardVisible = useMapUiStore((state) => state.selectedId !== null);
+  const reducedMotion = useReducedMotion();
+  const translateY = useSharedValue(cardVisible ? FAB_DROP : 0);
+
+  useEffect(() => {
+    const target = cardVisible ? FAB_DROP : 0;
+    translateY.set(
+      reducedMotion ? target : withTiming(target, { duration: motion.sheet, easing: easeSheet }),
+    );
+  }, [cardVisible, reducedMotion, translateY]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: translateY.get() }],
+  }));
+
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Создать"
-      accessibilityState={accessibilityState}
-      onPress={onPress}
-      style={({ pressed }) => [styles.createButton, pressed && styles.createButtonPressed]}
-    >
-      <SymbolView name="plus" tintColor={colors.overlay} size={22} />
-    </Pressable>
+    <Animated.View style={[styles.fabWrapper, animatedStyle]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Создать"
+        accessibilityState={accessibilityState}
+        onPress={onPress}
+        style={({ pressed }) => [styles.createButton, pressed && styles.createButtonPressed]}
+      >
+        <SymbolView name="plus" tintColor={colors.overlay} size={22} />
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -74,6 +102,11 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
+  fabWrapper: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   createButton: {
     alignSelf: 'center',
     alignItems: 'center',
