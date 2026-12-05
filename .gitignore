@@ -50,3 +50,6 @@ design_dev/
 scripts/preview/
 app/(prototypes)/
 src/components/dev/
+
+# tool artifacts
+.playwright-mcp/
