@@ -9,6 +9,8 @@ const post: PostSummary = {
   kind: 'lost',
   species: 'cat',
   sex: 'female',
+  breedId: 2,
+  colorIds: [4, 7],
   breed: 'Британская короткошёрстная',
   eventAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
   distanceMeters: 1200,

@@ -72,7 +72,7 @@ export function MapCanvas({
         mapStyle={getMapStyleUrl()}
         attribution
         logo={false}
-        compass
+        compass={false}
         tintColor={colors.text}
         doubleTapZoom={false}
         doubleTapHoldZoom={false}

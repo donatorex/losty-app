@@ -1,9 +1,11 @@
 import type { ImageSourcePropType } from 'react-native';
 
 import { POST_PHOTOS } from './post-photos';
+import type { Species } from './reference';
+
+export type { Species } from './reference';
 
 export type PostKind = 'lost' | 'found';
-export type Species = 'cat' | 'dog';
 export type PostSex = 'male' | 'female' | null;
 
 export type PostSummary = {
@@ -11,6 +13,8 @@ export type PostSummary = {
   kind: PostKind;
   species: Species;
   sex: PostSex;
+  breedId: number | null;
+  colorIds: number[];
   breed: string;
   eventAt: string;
   distanceMeters: number;
@@ -29,6 +33,8 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'lost',
     species: 'cat',
     sex: 'female',
+    breedId: 2,
+    colorIds: [5, 7],
     breed: 'Британская короткошёрстная',
     eventAt: hoursAgo(2),
     distanceMeters: 1200,
@@ -41,7 +47,9 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'found',
     species: 'dog',
     sex: null,
-    breed: 'Дворняга, средний размер',
+    breedId: 12,
+    colorIds: [6],
+    breed: 'Беспородная',
     eventAt: hoursAgo(5),
     distanceMeters: 850,
     photo: POST_PHOTOS.dog3,
@@ -53,6 +61,8 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'lost',
     species: 'dog',
     sex: 'male',
+    breedId: 14,
+    colorIds: [1, 6],
     breed: 'Немецкая овчарка',
     eventAt: hoursAgo(8),
     distanceMeters: 3400,
@@ -65,6 +75,8 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'found',
     species: 'cat',
     sex: 'female',
+    breedId: 3,
+    colorIds: [2, 3],
     breed: 'Шотландская вислоухая',
     eventAt: hoursAgo(1),
     distanceMeters: 600,
@@ -77,6 +89,8 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'lost',
     species: 'cat',
     sex: 'male',
+    breedId: 4,
+    colorIds: [3],
     breed: 'Мейн-кун',
     eventAt: hoursAgo(26),
     distanceMeters: 5000,
@@ -89,7 +103,9 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'found',
     species: 'dog',
     sex: 'female',
-    breed: 'Корги',
+    breedId: 16,
+    colorIds: [5, 7],
+    breed: 'Вельш-корги',
     eventAt: hoursAgo(3),
     distanceMeters: 1500,
     photo: POST_PHOTOS.dog2,
@@ -101,6 +117,8 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'lost',
     species: 'dog',
     sex: 'female',
+    breedId: 15,
+    colorIds: [2, 3],
     breed: 'Хаски',
     eventAt: hoursAgo(12),
     distanceMeters: 2100,
@@ -113,6 +131,8 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'found',
     species: 'cat',
     sex: null,
+    breedId: 1,
+    colorIds: [2],
     breed: 'Беспородная',
     eventAt: hoursAgo(48),
     distanceMeters: 4300,
@@ -125,6 +145,8 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'lost',
     species: 'cat',
     sex: 'female',
+    breedId: 6,
+    colorIds: [5],
     breed: 'Сфинкс',
     eventAt: minutesAgo(30),
     distanceMeters: 450,
@@ -137,7 +159,9 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'found',
     species: 'dog',
     sex: null,
-    breed: 'Лабрадор',
+    breedId: 13,
+    colorIds: [7, 8],
+    breed: 'Лабрадор-ретривер',
     eventAt: hoursAgo(7),
     distanceMeters: 7800,
     photo: POST_PHOTOS.dog1,
@@ -149,7 +173,9 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'lost',
     species: 'dog',
     sex: 'male',
-    breed: 'Такса',
+    breedId: 20,
+    colorIds: [1],
+    breed: 'Мопс',
     eventAt: hoursAgo(72),
     distanceMeters: 10200,
     photo: POST_PHOTOS.dog2,
@@ -161,6 +187,8 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'found',
     species: 'cat',
     sex: 'female',
+    breedId: 2,
+    colorIds: [5, 6],
     breed: 'Британская короткошёрстная',
     eventAt: hoursAgo(4),
     distanceMeters: 980,
