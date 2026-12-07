@@ -2,7 +2,7 @@ const MAPTILER_KEY = process.env.EXPO_PUBLIC_MAPTILER_KEY;
 
 const MAPTILER_STYLE_ID = 'streets-v2';
 
-export const ALMATY_CENTER: [number, number] = [76.889709, 43.238949];
+export const ALMATY_CENTER: [number, number] = [76.945988, 43.264757];
 export const ALMATY_ZOOM = 11.5;
 
 export const ALMATY_BOUNDS = {
