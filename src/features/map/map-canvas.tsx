@@ -1,6 +1,7 @@
 import { Camera, Map } from '@maplibre/maplibre-react-native';
 import type {
   CameraRef,
+  MapRef,
   PressEvent,
   ViewState,
   ViewStateChangeEvent,
@@ -24,8 +25,10 @@ type Status = 'loading' | 'ready' | 'error';
 type MapCanvasProps = {
   children?: ReactNode;
   cameraRef?: Ref<CameraRef>;
+  mapRef?: Ref<MapRef>;
   onFrame?: () => void;
   onInteractionChange?: (active: boolean) => void;
+  onLongPress?: (event: NativeSyntheticEvent<PressEvent>) => void;
   onPress?: (event: NativeSyntheticEvent<PressEvent>) => void;
   onViewStateChange?: (state: ViewState) => void;
 };
@@ -33,8 +36,10 @@ type MapCanvasProps = {
 export function MapCanvas({
   children,
   cameraRef,
+  mapRef,
   onFrame,
   onInteractionChange,
+  onLongPress,
   onPress,
   onViewStateChange,
 }: MapCanvasProps) {
@@ -68,6 +73,7 @@ export function MapCanvas({
   return (
     <View style={styles.container}>
       <Map
+        ref={mapRef}
         style={styles.map}
         mapStyle={getMapStyleUrl()}
         attribution
@@ -76,6 +82,7 @@ export function MapCanvas({
         tintColor={colors.text}
         doubleTapZoom={false}
         doubleTapHoldZoom={false}
+        onLongPress={onLongPress}
         onPress={onPress}
         onDidFinishLoadingMap={() => setStatus('ready')}
         onDidFailLoadingMap={() => setStatus('error')}

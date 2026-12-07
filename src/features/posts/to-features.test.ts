@@ -24,6 +24,16 @@ describe('postsToFeatureCollection', () => {
     expect(selected[0].id).toBe(selectedId);
   });
 
+  it('marks only the highlighted post', () => {
+    const highlightedId = SAMPLE_POSTS[2].id;
+    const collection = postsToFeatureCollection(SAMPLE_POSTS, null, highlightedId);
+    const highlighted = collection.features.filter((feature) => feature.properties?.highlighted);
+
+    expect(highlighted).toHaveLength(1);
+    expect(highlighted[0].id).toBe(highlightedId);
+    expect(highlighted[0].properties?.selected).toBe(false);
+  });
+
   it('returns an empty collection for no posts', () => {
     expect(postsToFeatureCollection([]).features).toHaveLength(0);
   });

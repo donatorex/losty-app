@@ -19,8 +19,9 @@ export const ALMATY_MAX_BOUNDS: [number, number, number, number] = [
   ALMATY_BOUNDS.north,
 ];
 
-export const RADIUS_PRESETS_M = [500, 1000, 3000, 5000] as const;
-export type RadiusPresetM = (typeof RADIUS_PRESETS_M)[number];
+export const RADIUS_MIN_M = 50;
+export const RADIUS_MAX_M = 2500;
+export const RADIUS_DEFAULT_M = 250;
 
 export function hasMapTilerKey(): boolean {
   return typeof MAPTILER_KEY === 'string' && MAPTILER_KEY.length > 0;

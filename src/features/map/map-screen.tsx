@@ -1,29 +1,42 @@
 import { Images } from '@maplibre/maplibre-react-native';
-import type { CameraRef } from '@maplibre/maplibre-react-native';
+import type { CameraRef, MapRef, PressEvent } from '@maplibre/maplibre-react-native';
 import { useFocusEffect } from 'expo-router';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { NativeSyntheticEvent } from 'react-native';
 
 import { MiniCard } from '@/features/posts/components/mini-card';
 import { countActiveFilterGroups, filterPosts } from '@/features/posts/filters';
 import type { PostFilters } from '@/features/posts/filters';
 import { SAMPLE_POSTS } from '@/features/posts/sample-posts';
 import type { PostSummary } from '@/features/posts/sample-posts';
+import type { Species } from '@/features/posts/reference';
 import { postsToFeatureCollection } from '@/features/posts/to-features';
 import { useMapFiltersStore } from '@/stores/map-filters';
+import { useMapRadiusStore } from '@/stores/map-radius';
 import { useMapUiStore } from '@/stores/map-ui';
+import { motion } from '@/theme/tokens';
+import { RadiusCenter } from './components/radius-center';
+import { RadiusCounter } from './components/radius-counter';
+import { RadiusHint } from './components/radius-hint';
+import { RadiusSlider } from './components/radius-slider';
 import { EmptyFiltersBanner } from './components/empty-filters-banner';
 import { FilterBar } from './components/filter-bar';
 import { FilterSheet } from './components/filter-sheet';
 import { PinsLayer } from './layers/pins-layer';
+import { RadiusLayer } from './layers/radius-layer';
 import { MapCanvas } from './map-canvas';
 import { PIN_IMAGES } from './pin-assets';
+import { counterPoint, filterPostsByRadius, radiusBounds } from './radius';
 
 const EMPTY_POSTS: PostSummary[] = [];
 const MemoMapCanvas = memo(MapCanvas);
 
 export function MapScreen() {
+  const insets = useSafeAreaInsets();
   const cameraRef = useRef<CameraRef>(null);
+  const mapRef = useRef<MapRef>(null);
   const selectedId = useMapUiStore((state) => state.selectedId);
   const exitingId = useMapUiStore((state) => state.exitingId);
   const selectPost = useMapUiStore((state) => state.select);
@@ -36,38 +49,144 @@ export function MapScreen() {
   const clearGroup = useMapFiltersStore((state) => state.clearGroup);
   const resetSecondary = useMapFiltersStore((state) => state.resetSecondary);
 
+  const radiusActive = useMapRadiusStore((state) => state.active);
+  const radiusAnchor = useMapRadiusStore((state) => state.anchor);
+  const radiusM = useMapRadiusStore((state) => state.radiusM);
+  const openFromMap = useMapRadiusStore((state) => state.openFromMap);
+  const openFromPost = useMapRadiusStore((state) => state.openFromPost);
+  const setRadius = useMapRadiusStore((state) => state.setRadius);
+  const closeRadius = useMapRadiusStore((state) => state.close);
+
   const [sheetVisible, setSheetVisible] = useState(false);
 
   const posts = __DEV__ ? SAMPLE_POSTS : EMPTY_POSTS;
   const filteredPosts = useMemo(() => filterPosts(posts, filters), [filters, posts]);
   const activeGroupCount = useMemo(() => countActiveFilterGroups(filters), [filters]);
+  const center = useMemo<[number, number] | null>(
+    () => (radiusAnchor ? [radiusAnchor.lng, radiusAnchor.lat] : null),
+    [radiusAnchor],
+  );
+  const insidePosts = useMemo(
+    () =>
+      radiusActive && center ? filterPostsByRadius(filteredPosts, center, radiusM) : filteredPosts,
+    [center, filteredPosts, radiusActive, radiusM],
+  );
+  const outsidePosts = useMemo(() => {
+    if (!radiusActive || !center) return EMPTY_POSTS;
+    const insideIds = new Set(insidePosts.map((post) => post.id));
+    return filteredPosts.filter((post) => !insideIds.has(post.id));
+  }, [center, filteredPosts, insidePosts, radiusActive]);
+  const visiblePosts = radiusActive ? insidePosts : filteredPosts;
+  const anchorPostVisible =
+    radiusAnchor?.source === 'post' && visiblePosts.some((post) => post.id === radiusAnchor.postId);
+  const showCenter =
+    radiusActive && center !== null && (radiusAnchor?.source === 'map' || !anchorPostVisible);
+
+  const highlightedId =
+    radiusActive && radiusAnchor?.source === 'post' ? radiusAnchor.postId : null;
   const data = useMemo(
-    () => postsToFeatureCollection(filteredPosts, selectedId),
-    [filteredPosts, selectedId],
+    () => postsToFeatureCollection(visiblePosts, selectedId, highlightedId),
+    [visiblePosts, selectedId, highlightedId],
+  );
+  const dimmedData = useMemo(
+    () => (radiusActive ? postsToFeatureCollection(outsidePosts) : null),
+    [outsidePosts, radiusActive],
+  );
+
+  const counter = useMemo(
+    () => (radiusActive && center ? counterPoint(center, radiusM) : null),
+    [center, radiusActive, radiusM],
   );
 
   const selectedPost = useMemo(
-    () => filteredPosts.find((post) => post.id === selectedId) ?? null,
-    [filteredPosts, selectedId],
+    () => visiblePosts.find((post) => post.id === selectedId) ?? null,
+    [visiblePosts, selectedId],
   );
   const exitingPost = useMemo(
-    () => filteredPosts.find((post) => post.id === exitingId) ?? null,
-    [exitingId, filteredPosts],
+    () => visiblePosts.find((post) => post.id === exitingId) ?? null,
+    [exitingId, visiblePosts],
   );
   const displayedPost = selectedPost ?? exitingPost;
   const open = selectedId !== null;
 
   useEffect(() => {
-    if (selectedId !== null && !filteredPosts.some((post) => post.id === selectedId)) {
+    if (selectedId !== null && !visiblePosts.some((post) => post.id === selectedId)) {
       useMapUiStore.getState().clear();
     }
-  }, [filteredPosts, selectedId]);
+  }, [selectedId, visiblePosts]);
 
   useEffect(() => {
-    if (exitingId !== null && !filteredPosts.some((post) => post.id === exitingId)) {
+    if (exitingId !== null && !visiblePosts.some((post) => post.id === exitingId)) {
       useMapUiStore.getState().finishExit(exitingId);
     }
-  }, [exitingId, filteredPosts]);
+  }, [exitingId, visiblePosts]);
+
+  const fitRadius = useCallback(
+    (anchor: [number, number], radius: number) => {
+      const cardOpen = useMapUiStore.getState().selectedId !== null;
+      const topBarHeight = activeGroupCount > 0 ? 104 : 64;
+      cameraRef.current?.fitBounds(radiusBounds(anchor, radius), {
+        padding: {
+          top: insets.top + topBarHeight,
+          right: 16,
+          bottom: cardOpen ? 148 : 72,
+          left: 84,
+        },
+        duration: motion.sheet,
+        easing: 'ease',
+      });
+    },
+    [activeGroupCount, insets.top],
+  );
+
+  const commitRadius = useCallback(() => {
+    const state = useMapRadiusStore.getState();
+    if (state.active && state.anchor) {
+      fitRadius([state.anchor.lng, state.anchor.lat], state.radiusM);
+    }
+  }, [fitRadius]);
+
+  const handleLongPress = useCallback(
+    async (event: NativeSyntheticEvent<PressEvent>) => {
+      if (useMapRadiusStore.getState().active) {
+        closeRadius();
+        return;
+      }
+
+      const { lngLat, point } = event.nativeEvent;
+      let features: Awaited<ReturnType<MapRef['queryRenderedFeatures']>> | undefined;
+      try {
+        features = await mapRef.current?.queryRenderedFeatures(point, {
+          layers: ['posts-pins'],
+        });
+      } catch {
+        features = undefined;
+      }
+      const pin = features?.find((feature) => {
+        const properties = feature.properties as { id?: unknown } | null;
+        return typeof properties?.id === 'string' && feature.geometry.type === 'Point';
+      });
+
+      if (pin && pin.geometry.type === 'Point') {
+        const [lng, lat] = pin.geometry.coordinates;
+        const properties = pin.properties as { id?: string; species?: Species } | null;
+        if (properties?.id && (properties.species === 'cat' || properties.species === 'dog')) {
+          openFromPost({ lng, lat, postId: properties.id, species: properties.species });
+        } else {
+          openFromMap({ lng: lngLat[0], lat: lngLat[1] });
+        }
+      } else {
+        openFromMap({ lng: lngLat[0], lat: lngLat[1] });
+      }
+
+      clear();
+      const next = useMapRadiusStore.getState();
+      if (next.anchor) {
+        fitRadius([next.anchor.lng, next.anchor.lat], next.radiusM);
+      }
+    },
+    [clear, closeRadius, fitRadius, openFromMap, openFromPost],
+  );
 
   const select = useCallback(
     (id: string) => {
@@ -76,11 +195,11 @@ export function MapScreen() {
         return;
       }
 
-      if (!filteredPosts.some((post) => post.id === id)) return;
+      if (!visiblePosts.some((post) => post.id === id)) return;
 
       selectPost(id);
     },
-    [clear, filteredPosts, selectPost],
+    [clear, selectPost, visiblePosts],
   );
 
   const hideCard = useCallback(
@@ -119,10 +238,25 @@ export function MapScreen() {
     () => (
       <>
         <Images images={PIN_IMAGES} />
-        <PinsLayer data={data} cameraRef={cameraRef} onPinPress={select} />
+        {radiusActive && center ? <RadiusLayer center={center} radiusM={radiusM} /> : null}
+        {showCenter && center ? <RadiusCenter point={center} /> : null}
+        <PinsLayer data={data} dimmedData={dimmedData} cameraRef={cameraRef} onPinPress={select} />
+        {radiusActive && counter ? (
+          <RadiusCounter point={counter} count={visiblePosts.length} />
+        ) : null}
       </>
     ),
-    [data, select],
+    [
+      center,
+      counter,
+      data,
+      dimmedData,
+      radiusActive,
+      radiusM,
+      select,
+      showCenter,
+      visiblePosts.length,
+    ],
   );
 
   useFocusEffect(
@@ -135,7 +269,12 @@ export function MapScreen() {
 
   return (
     <View style={styles.root}>
-      <MemoMapCanvas cameraRef={cameraRef} onPress={clear}>
+      <MemoMapCanvas
+        cameraRef={cameraRef}
+        mapRef={mapRef}
+        onLongPress={handleLongPress}
+        onPress={clear}
+      >
         {mapContent}
       </MemoMapCanvas>
 
@@ -147,6 +286,12 @@ export function MapScreen() {
         onKindChange={setKind}
         onOpenSheet={openSheet}
       />
+
+      {radiusActive ? (
+        <RadiusSlider radiusM={radiusM} onChange={setRadius} onCommit={commitRadius} />
+      ) : null}
+
+      <RadiusHint visible={radiusActive} />
 
       {displayedPost ? (
         <View pointerEvents={open ? 'box-none' : 'none'} style={styles.cardLayer}>
@@ -185,5 +330,6 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     bottom: 8,
+    zIndex: 30,
   },
 });

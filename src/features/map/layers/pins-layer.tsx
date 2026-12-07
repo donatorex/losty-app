@@ -28,22 +28,27 @@ const CLUSTER_RADIUS_STEP = [
 
 const CLUSTER_FILTER: FilterSpecification = ['has', 'point_count'];
 const PIN_FILTER: FilterSpecification = ['!', ['has', 'point_count']];
-const SELECTED_FILTER: FilterSpecification = [
+const ACTIVE_FILTER: FilterSpecification = [
   'all',
   ['!', ['has', 'point_count']],
-  ['==', ['get', 'selected'], true],
+  ['any', ['==', ['get', 'selected'], true], ['==', ['get', 'highlighted'], true]],
 ];
-
 const ICON_SIZE = 44 / 132;
-const SELECTED_ICON_SIZE = ICON_SIZE * 1.15;
+const ACTIVE_ICON_SIZE = ICON_SIZE * 1.15;
 
 type Props = {
   data: FeatureCollection<Point, PinProperties>;
+  dimmedData?: FeatureCollection<Point, PinProperties> | null;
   cameraRef: RefObject<CameraRef | null>;
   onPinPress: (id: string) => void;
 };
 
-export const PinsLayer = memo(function PinsLayer({ data, cameraRef, onPinPress }: Props) {
+export const PinsLayer = memo(function PinsLayer({
+  data,
+  dimmedData,
+  cameraRef,
+  onPinPress,
+}: Props) {
   const sourceRef = useRef<GeoJSONSourceRef>(null);
 
   const handlePress = useCallback(
@@ -80,75 +85,107 @@ export const PinsLayer = memo(function PinsLayer({ data, cameraRef, onPinPress }
   );
 
   return (
-    <GeoJSONSource
-      id="posts-pins"
-      ref={sourceRef}
-      data={data}
-      cluster
-      clusterRadius={CLUSTER_RADIUS}
-      clusterMaxZoom={CLUSTER_MAX_ZOOM}
-      clusterMinPoints={CLUSTER_MIN_POINTS}
-      onPress={handlePress}
-    >
-      <Layer
-        id="posts-clusters"
-        type="circle"
-        source="posts-pins"
-        filter={CLUSTER_FILTER}
-        paint={{
-          'circle-color': palette.ink['600'],
-          'circle-opacity': 0.9,
-          'circle-radius': CLUSTER_RADIUS_STEP,
-          'circle-stroke-width': 2,
-          'circle-stroke-color': palette.paper['0'],
-        }}
-      />
+    <>
+      {dimmedData && dimmedData.features.length > 0 ? (
+        <GeoJSONSource id="posts-pins-dimmed" data={dimmedData}>
+          <Layer
+            id="posts-pins-dimmed"
+            type="symbol"
+            source="posts-pins-dimmed"
+            layout={{
+              'icon-image': ['concat', 'pin-', ['get', 'kind'], '-', ['get', 'species']],
+              'icon-size': ICON_SIZE,
+              'icon-allow-overlap': true,
+              'icon-ignore-placement': true,
+              'icon-anchor': 'center',
+            }}
+            paint={{
+              'icon-opacity': 0.32,
+            }}
+          />
+        </GeoJSONSource>
+      ) : null}
 
-      <Layer
-        id="posts-cluster-count"
-        type="symbol"
-        source="posts-pins"
-        filter={CLUSTER_FILTER}
-        layout={{
-          'text-field': ['get', 'point_count_abbreviated'],
-          'text-font': ['Roboto Regular', 'Noto Sans Regular'],
-          'text-size': 11,
-          'text-allow-overlap': true,
-          'text-ignore-placement': true,
-        }}
-        paint={{
-          'text-color': palette.paper['0'],
-        }}
-      />
-
-      <Layer
-        id="posts-selected-shadow"
-        type="circle"
-        source="posts-pins"
-        filter={SELECTED_FILTER}
-        paint={{
-          'circle-color': palette.ink['900'],
-          'circle-opacity': 0.18,
-          'circle-blur': 0.8,
-          'circle-radius': 22,
-          'circle-translate': [0, 3],
-        }}
-      />
-
-      <Layer
+      <GeoJSONSource
         id="posts-pins"
-        type="symbol"
-        source="posts-pins"
-        filter={PIN_FILTER}
-        layout={{
-          'icon-image': ['concat', 'pin-', ['get', 'kind'], '-', ['get', 'species']],
-          'icon-size': ['case', ['==', ['get', 'selected'], true], SELECTED_ICON_SIZE, ICON_SIZE],
-          'icon-allow-overlap': true,
-          'icon-ignore-placement': true,
-          'icon-anchor': 'center',
-          'symbol-sort-key': ['case', ['==', ['get', 'selected'], true], 1, 0],
-        }}
-      />
-    </GeoJSONSource>
+        ref={sourceRef}
+        data={data}
+        cluster
+        clusterRadius={CLUSTER_RADIUS}
+        clusterMaxZoom={CLUSTER_MAX_ZOOM}
+        clusterMinPoints={CLUSTER_MIN_POINTS}
+        onPress={handlePress}
+      >
+        <Layer
+          id="posts-clusters"
+          type="circle"
+          source="posts-pins"
+          filter={CLUSTER_FILTER}
+          paint={{
+            'circle-color': palette.ink['600'],
+            'circle-opacity': 0.9,
+            'circle-radius': CLUSTER_RADIUS_STEP,
+            'circle-stroke-width': 2,
+            'circle-stroke-color': palette.paper['0'],
+          }}
+        />
+
+        <Layer
+          id="posts-cluster-count"
+          type="symbol"
+          source="posts-pins"
+          filter={CLUSTER_FILTER}
+          layout={{
+            'text-field': ['get', 'point_count_abbreviated'],
+            'text-font': ['Roboto Regular', 'Noto Sans Regular'],
+            'text-size': 11,
+            'text-allow-overlap': true,
+            'text-ignore-placement': true,
+          }}
+          paint={{
+            'text-color': palette.paper['0'],
+          }}
+        />
+
+        <Layer
+          id="posts-selected-shadow"
+          type="circle"
+          source="posts-pins"
+          filter={ACTIVE_FILTER}
+          paint={{
+            'circle-color': palette.ink['900'],
+            'circle-opacity': 0.18,
+            'circle-blur': 0.8,
+            'circle-radius': 22,
+            'circle-translate': [0, 3],
+          }}
+        />
+
+        <Layer
+          id="posts-pins"
+          type="symbol"
+          source="posts-pins"
+          filter={PIN_FILTER}
+          layout={{
+            'icon-image': ['concat', 'pin-', ['get', 'kind'], '-', ['get', 'species']],
+            'icon-size': [
+              'case',
+              ['any', ['==', ['get', 'selected'], true], ['==', ['get', 'highlighted'], true]],
+              ACTIVE_ICON_SIZE,
+              ICON_SIZE,
+            ],
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true,
+            'icon-anchor': 'center',
+            'symbol-sort-key': [
+              'case',
+              ['any', ['==', ['get', 'selected'], true], ['==', ['get', 'highlighted'], true]],
+              1,
+              0,
+            ],
+          }}
+        />
+      </GeoJSONSource>
+    </>
   );
 });

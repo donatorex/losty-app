@@ -7,6 +7,7 @@ export type PinProperties = {
   kind: PostSummary['kind'];
   species: PostSummary['species'];
   selected: boolean;
+  highlighted: boolean;
 };
 
 function hasValidCoordinates(post: PostSummary): boolean {
@@ -23,6 +24,7 @@ function hasValidCoordinates(post: PostSummary): boolean {
 export function postsToFeatureCollection(
   posts: PostSummary[],
   selectedId: string | null = null,
+  highlightedId: string | null = null,
 ): FeatureCollection<Point, PinProperties> {
   const features = posts.filter(hasValidCoordinates).map<Feature<Point, PinProperties>>((post) => ({
     type: 'Feature',
@@ -33,6 +35,7 @@ export function postsToFeatureCollection(
       kind: post.kind,
       species: post.species,
       selected: post.id === selectedId,
+      highlighted: post.id === highlightedId,
     },
   }));
 
