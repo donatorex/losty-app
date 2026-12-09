@@ -1,4 +1,5 @@
 import type { PropsWithChildren } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import type { ViewProps } from 'react-native';
 
@@ -9,14 +10,19 @@ function AnimatedView({ children, ...props }: PropsWithChildren<ViewProps>) {
 export default { View: AnimatedView };
 
 export function useSharedValue<T>(initial: T) {
-  let value = initial;
-  return {
-    get: () => value,
-    set: (next: T) => {
-      value = next;
-    },
-    value: initial,
-  };
+  const [api] = useState(() => {
+    let current = initial;
+
+    return {
+      get: () => current,
+      set: (next: T) => {
+        current = next;
+      },
+      value: initial,
+    };
+  });
+
+  return api;
 }
 
 export function useAnimatedStyle() {
@@ -27,11 +33,13 @@ export function useReducedMotion() {
   return false;
 }
 
-export function withSpring<T>(value: T) {
+export function withSpring<T>(value: T, _config?: unknown, callback?: (finished: boolean) => void) {
+  callback?.(true);
   return value;
 }
 
-export function withTiming<T>(value: T) {
+export function withTiming<T>(value: T, _config?: unknown, callback?: (finished: boolean) => void) {
+  callback?.(true);
   return value;
 }
 

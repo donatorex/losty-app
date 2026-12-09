@@ -1,6 +1,6 @@
 import { Images } from '@maplibre/maplibre-react-native';
 import type { CameraRef, MapRef, PressEvent } from '@maplibre/maplibre-react-native';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -37,6 +37,8 @@ export function MapScreen() {
   const insets = useSafeAreaInsets();
   const cameraRef = useRef<CameraRef>(null);
   const mapRef = useRef<MapRef>(null);
+  const keepSelectionOnBlur = useRef(false);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selectedId = useMapUiStore((state) => state.selectedId);
   const exitingId = useMapUiStore((state) => state.exitingId);
   const selectPost = useMapUiStore((state) => state.select);
@@ -209,7 +211,17 @@ export function MapScreen() {
     [finishExit],
   );
 
-  const openSelected = useCallback(() => undefined, []);
+  const openSelected = useCallback(() => {
+    if (!displayedPost) return;
+
+    keepSelectionOnBlur.current = true;
+    if (blurTimer.current) clearTimeout(blurTimer.current);
+    blurTimer.current = setTimeout(() => {
+      keepSelectionOnBlur.current = false;
+      blurTimer.current = null;
+    }, 3000);
+    router.push({ pathname: '/post/[id]', params: { id: displayedPost.id } });
+  }, [displayedPost]);
 
   const openSheet = useCallback(() => setSheetVisible(true), []);
   const closeSheet = useCallback(() => setSheetVisible(false), []);
@@ -262,10 +274,27 @@ export function MapScreen() {
   useFocusEffect(
     useCallback(() => {
       return () => {
+        if (keepSelectionOnBlur.current) {
+          keepSelectionOnBlur.current = false;
+          if (blurTimer.current) {
+            clearTimeout(blurTimer.current);
+            blurTimer.current = null;
+          }
+          return;
+        }
         clear();
       };
     }, [clear]),
   );
+
+  useEffect(() => {
+    return () => {
+      if (blurTimer.current) {
+        clearTimeout(blurTimer.current);
+        blurTimer.current = null;
+      }
+    };
+  }, []);
 
   return (
     <View style={styles.root}>

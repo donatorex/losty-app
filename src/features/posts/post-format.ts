@@ -1,7 +1,9 @@
-import type { PostSummary } from './sample-posts';
+import type { PostSex, PostSummary } from './sample-posts';
 
 type TitleInput = Pick<PostSummary, 'kind' | 'species' | 'sex'>;
 type MetaInput = Pick<PostSummary, 'eventAt' | 'distanceMeters'>;
+
+const DAY_MS = 86_400_000;
 
 export function getPostTitle(post: TitleInput): string {
   const { kind, species, sex } = post;
@@ -11,8 +13,8 @@ export function getPostTitle(post: TitleInput): string {
     return sex === 'male' ? 'Пропал пёс' : 'Пропала собака';
   }
 
-  if (species === 'cat') return sex === 'female' ? 'Найдена кошка' : 'Найден кот';
-  return sex === 'female' ? 'Найдена собака' : 'Найден пёс';
+  if (species === 'cat') return sex === 'male' ? 'Найден кот' : 'Найдена кошка';
+  return sex === 'male' ? 'Найден пёс' : 'Найдена собака';
 }
 
 export function formatRelativeTime(eventAt: string, now: Date = new Date()): string {
@@ -53,4 +55,71 @@ export function formatPostMeta(post: MetaInput, now: Date = new Date()): string 
   return [formatRelativeTime(post.eventAt, now), formatDistance(post.distanceMeters)]
     .filter(Boolean)
     .join(' · ');
+}
+
+export function getSexLabel(sex: PostSex): string {
+  if (sex === 'male') return 'Мальчик';
+  if (sex === 'female') return 'Девочка';
+  return 'Не определён';
+}
+
+const kztFormat = new Intl.NumberFormat('ru-RU');
+
+export function formatKzt(value: number): string {
+  if (!Number.isFinite(value) || value < 0) return '';
+
+  return `${kztFormat.format(Math.round(value))}\u00a0₸`;
+}
+
+function dateKey(date: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const pick = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+
+  return `${pick('year')}-${pick('month')}-${pick('day')}`;
+}
+
+export function formatEventAt(
+  eventAt: string,
+  timeZone = 'Asia/Almaty',
+  now: Date = new Date(),
+): string {
+  const time = new Date(eventAt).getTime();
+  if (!Number.isFinite(time)) return '';
+
+  const date = new Date(time);
+
+  try {
+    const eventKey = dateKey(date, timeZone);
+    const nowKey = dateKey(now, timeZone);
+    const yesterdayKey = dateKey(new Date(now.getTime() - DAY_MS), timeZone);
+    const clock = new Intl.DateTimeFormat('ru-RU', {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(date);
+
+    if (eventKey === nowKey) return `сегодня, ${clock}`;
+    if (eventKey === yesterdayKey) return `вчера, ${clock}`;
+
+    const sameYear = eventKey.slice(0, 4) === nowKey.slice(0, 4);
+    const parts = new Intl.DateTimeFormat('ru-RU', {
+      timeZone,
+      day: 'numeric',
+      month: 'short',
+      ...(sameYear ? {} : { year: 'numeric' }),
+    }).formatToParts(date);
+    const pick = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+    const dayMonth = [pick('day'), pick('month').replace(/\.$/, ''), pick('year')]
+      .filter(Boolean)
+      .join(' ');
+
+    return `${dayMonth}, ${clock}`;
+  } catch {
+    return formatRelativeTime(eventAt, now);
+  }
 }

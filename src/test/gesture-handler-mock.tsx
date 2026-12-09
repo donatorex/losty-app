@@ -6,11 +6,13 @@ export function GestureDetector({ children }: PropsWithChildren) {
 
 const pan = {
   activeOffsetY: () => pan,
+  failOffsetX: () => pan,
   onStart: () => pan,
   onUpdate: () => pan,
   onEnd: () => pan,
 };
 
 export const Gesture = {
+  Native: () => ({}),
   Pan: () => pan,
 };

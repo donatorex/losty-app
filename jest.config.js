@@ -1,6 +1,7 @@
 /** @type {import("jest").Config} */
 module.exports = {
   preset: 'jest-expo',
+  setupFiles: ['<rootDir>/jest.setup.js'],
   moduleNameMapper: {
     '\\.svg$': '<rootDir>/src/test/svg-mock.tsx',
     '\\.(jpg|jpeg|png|gif|webp)$': '<rootDir>/src/test/asset-mock.js',

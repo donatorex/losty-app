@@ -1,6 +1,14 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { formatDistance, formatPostMeta, formatRelativeTime, getPostTitle } from './post-format';
+import {
+  formatDistance,
+  formatEventAt,
+  formatKzt,
+  formatPostMeta,
+  formatRelativeTime,
+  getPostTitle,
+  getSexLabel,
+} from './post-format';
 import type { PostSummary } from './sample-posts';
 
 const NOW = new Date('2026-12-05T12:00:00.000Z');
@@ -16,10 +24,12 @@ describe('getPostTitle', () => {
     ['lost', 'cat', 'male', 'Пропал кот'],
     ['lost', 'dog', 'female', 'Пропала собака'],
     ['lost', 'dog', 'male', 'Пропал пёс'],
-    ['found', 'cat', null, 'Найден кот'],
+    ['found', 'cat', null, 'Найдена кошка'],
     ['found', 'cat', 'female', 'Найдена кошка'],
-    ['found', 'dog', null, 'Найден пёс'],
+    ['found', 'cat', 'male', 'Найден кот'],
+    ['found', 'dog', null, 'Найдена собака'],
     ['found', 'dog', 'female', 'Найдена собака'],
+    ['found', 'dog', 'male', 'Найден пёс'],
   ] as const)('%s %s %s', (kind, species, sex, expected) => {
     expect(getPostTitle({ ...base, kind, species, sex })).toBe(expected);
   });
@@ -80,5 +90,54 @@ describe('formatPostMeta', () => {
 
   it('omits empty parts instead of leaving a dangling dot', () => {
     expect(formatPostMeta({ eventAt: 'not-a-date', distanceMeters: Number.NaN }, NOW)).toBe('');
+  });
+});
+
+describe('getSexLabel', () => {
+  it.each([
+    ['male', 'Мальчик'],
+    ['female', 'Девочка'],
+    [null, 'Не определён'],
+  ] as const)('%s → %s', (sex, expected) => {
+    expect(getSexLabel(sex)).toBe(expected);
+  });
+});
+
+describe('formatKzt', () => {
+  it.each([
+    [0, '0\u00a0₸'],
+    [15000, '15\u00a0000\u00a0₸'],
+    [50000, '50\u00a0000\u00a0₸'],
+    [1_234_567, '1\u00a0234\u00a0567\u00a0₸'],
+  ])('%i → %s', (value, expected) => {
+    expect(formatKzt(value)).toBe(expected);
+  });
+
+  it('returns an empty string for invalid values', () => {
+    expect(formatKzt(Number.NaN)).toBe('');
+    expect(formatKzt(Number.POSITIVE_INFINITY)).toBe('');
+    expect(formatKzt(-1)).toBe('');
+  });
+});
+
+describe('formatEventAt', () => {
+  it('formats today and yesterday in the event timezone', () => {
+    expect(formatEventAt('2026-12-05T12:00:00.000Z', 'Asia/Almaty', NOW)).toBe('сегодня, 17:00');
+    expect(formatEventAt('2026-12-04T12:00:00.000Z', 'Asia/Almaty', NOW)).toBe('вчера, 17:00');
+  });
+
+  it('formats older dates in the same year and other years', () => {
+    expect(formatEventAt('2026-11-20T08:30:00.000Z', 'Asia/Almaty', NOW)).toBe('20 нояб, 13:30');
+    expect(formatEventAt('2025-12-20T08:30:00.000Z', 'Asia/Almaty', NOW)).toBe(
+      '20 дек 2025, 13:30',
+    );
+  });
+
+  it('returns an empty string for invalid dates', () => {
+    expect(formatEventAt('not-a-date', 'Asia/Almaty', NOW)).toBe('');
+  });
+
+  it('falls back to relative time for an invalid timezone', () => {
+    expect(formatEventAt(hoursAgo(2), 'Invalid/Zone', NOW)).toBe('2 ч назад');
   });
 });
