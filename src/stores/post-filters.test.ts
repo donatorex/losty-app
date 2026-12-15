@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it } from '@jest/globals';
 
 import { DEFAULT_FILTERS } from '@/features/posts/filters';
-import { useMapFiltersStore } from './map-filters';
+import { usePostFiltersStore } from './post-filters';
 
-const state = () => useMapFiltersStore.getState();
+const state = () => usePostFiltersStore.getState();
 
-describe('useMapFiltersStore', () => {
+describe('usePostFiltersStore', () => {
   beforeEach(() => {
-    useMapFiltersStore.setState({ filters: DEFAULT_FILTERS });
+    usePostFiltersStore.setState({ filters: DEFAULT_FILTERS });
   });
 
   it('starts from the default filters', () => {

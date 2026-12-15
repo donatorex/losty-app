@@ -64,9 +64,9 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="search"
+        name="feed"
         options={{
-          title: 'Поиск',
+          title: 'Лента',
           tabBarIcon: ({ color, size }) => (
             <SymbolView name="magnifyingglass" tintColor={color} size={size} />
           ),

@@ -9,6 +9,7 @@ const post: PostSummary = {
   kind: 'lost',
   species: 'cat',
   sex: 'female',
+  petName: 'Барсик',
   breedId: 2,
   colorIds: [4, 7],
   breed: 'Британская короткошёрстная',

@@ -13,7 +13,7 @@ import { SAMPLE_POSTS } from '@/features/posts/sample-posts';
 import type { PostSummary } from '@/features/posts/sample-posts';
 import type { Species } from '@/features/posts/reference';
 import { postsToFeatureCollection } from '@/features/posts/to-features';
-import { useMapFiltersStore } from '@/stores/map-filters';
+import { usePostFiltersStore } from '@/stores/post-filters';
 import { useMapRadiusStore } from '@/stores/map-radius';
 import { useMapUiStore } from '@/stores/map-ui';
 import { motion } from '@/theme/tokens';
@@ -23,7 +23,7 @@ import { RadiusHint } from './components/radius-hint';
 import { RadiusSlider } from './components/radius-slider';
 import { EmptyFiltersBanner } from './components/empty-filters-banner';
 import { FilterBar } from './components/filter-bar';
-import { FilterSheet } from './components/filter-sheet';
+import { FilterSheet } from '@/features/posts/components/filter-sheet';
 import { PinsLayer } from './layers/pins-layer';
 import { RadiusLayer } from './layers/radius-layer';
 import { MapCanvas } from './map-canvas';
@@ -45,11 +45,11 @@ export function MapScreen() {
   const clear = useMapUiStore((state) => state.clear);
   const finishExit = useMapUiStore((state) => state.finishExit);
 
-  const filters = useMapFiltersStore((state) => state.filters);
-  const setKind = useMapFiltersStore((state) => state.setKind);
-  const patch = useMapFiltersStore((state) => state.patch);
-  const clearGroup = useMapFiltersStore((state) => state.clearGroup);
-  const resetSecondary = useMapFiltersStore((state) => state.resetSecondary);
+  const filters = usePostFiltersStore((state) => state.filters);
+  const setKind = usePostFiltersStore((state) => state.setKind);
+  const patch = usePostFiltersStore((state) => state.patch);
+  const clearGroup = usePostFiltersStore((state) => state.clearGroup);
+  const resetSecondary = usePostFiltersStore((state) => state.resetSecondary);
 
   const radiusActive = useMapRadiusStore((state) => state.active);
   const radiusAnchor = useMapRadiusStore((state) => state.anchor);

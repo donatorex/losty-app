@@ -7,7 +7,7 @@ import {
 } from '@/features/posts/filters';
 import type { FilterGroup, PostFilters, PostKindFilter } from '@/features/posts/filters';
 
-type MapFiltersState = {
+type PostFiltersState = {
   filters: PostFilters;
   setKind: (kind: PostKindFilter) => void;
   patch: (patch: Partial<PostFilters>) => void;
@@ -16,7 +16,7 @@ type MapFiltersState = {
   toggleColor: (id: number) => void;
 };
 
-export const useMapFiltersStore = create<MapFiltersState>((set) => ({
+export const usePostFiltersStore = create<PostFiltersState>((set) => ({
   filters: DEFAULT_FILTERS,
   setKind: (kind) => set((state) => ({ filters: { ...state.filters, kind } })),
   patch: (patch) => set((state) => ({ filters: { ...state.filters, ...patch } })),

@@ -18,7 +18,6 @@ export type PostContacts = {
 };
 
 export type PostDetail = PostSummary & {
-  petName: string | null;
   description: string;
   marks: string | null;
   microchip: string | null;
@@ -30,7 +29,6 @@ export type PostDetail = PostSummary & {
 };
 
 type DetailSeed = {
-  petName: string | null;
   description: string;
   marks: string | null;
   microchip: string | null;
@@ -52,7 +50,6 @@ const DEMO_CONTACTS = (n: number): PostContacts => {
 
 const DETAIL_SEEDS: Record<string, DetailSeed> = {
   p1: {
-    petName: 'Барсик',
     description:
       'Барсик выскользнул из квартиры вечером, когда открывали дверь курьеру. Пугливый, но откликается на имя и любит лакомства. Обычно прячется под машинами во дворе. Если увидите — не гоняйте, позвоните или напишите, приеду быстро. Вознаграждение гарантирую.',
     marks: 'Белое пятно на груди, без ошейника',
@@ -63,7 +60,6 @@ const DETAIL_SEEDS: Record<string, DetailSeed> = {
     contacts: DEMO_CONTACTS(1),
   },
   p2: {
-    petName: null,
     description:
       'Сидел у подъезда и дрожал. Накормили, дали воды, держим дома. Ошейник есть, но без адресника. Пёс спокойный, явно домашний. Ищем хозяев или ответственную передержку.',
     marks: 'Рыжий ошейник, очень дружелюбный',
@@ -74,7 +70,6 @@ const DETAIL_SEEDS: Record<string, DetailSeed> = {
     contacts: DEMO_CONTACTS(2),
   },
   p3: {
-    petName: 'Рекс',
     description:
       'Рекс сорвался с поводка в парке и убежал в сторону жилых кварталов. Знает команды, не агрессивный, боится громких звуков. Если увидите — позвоните, не пытайтесь поймать силой. Вознаграждение.',
     marks: 'Тёмная морда, белый кончик хвоста',
@@ -85,7 +80,6 @@ const DETAIL_SEEDS: Record<string, DetailSeed> = {
     contacts: DEMO_CONTACTS(3),
   },
   p4: {
-    petName: null,
     description:
       'Кошка сидела на подоконнике подъезда, очень худая и ласковая. Похоже, потерялась недавно. Временно держим у себя, ищем хозяев.',
     marks: 'Трёхцветная, белые лапы',
@@ -96,7 +90,6 @@ const DETAIL_SEEDS: Record<string, DetailSeed> = {
     contacts: DEMO_CONTACTS(4),
   },
   p5: {
-    petName: 'Марсик',
     description:
       'Марсик вышел на балкон и пропал. Очень активный, может уйти далеко. На шее нет ошейника, но есть белое пятно на лапе. Пожалуйста, напишите, если видели.',
     marks: 'Белое пятно на левой лапе, длинная шерсть',
@@ -107,7 +100,6 @@ const DETAIL_SEEDS: Record<string, DetailSeed> = {
     contacts: DEMO_CONTACTS(5),
   },
   p6: {
-    petName: null,
     description:
       'Нашли у магазина, сидела у двери и ждала. В ошейнике, но без бирки. Держим дома, ищем хозяев. С другими собаками ладит.',
     marks: 'Светлый ошейник, рыжая шерсть',
@@ -118,7 +110,6 @@ const DETAIL_SEEDS: Record<string, DetailSeed> = {
     contacts: DEMO_CONTACTS(6),
   },
   p7: {
-    petName: 'Луна',
     description:
       'Луна испугалась салюта и убежала. Очень пугливая, может прятаться в подвалах. Есть микрочип. Если увидите — не гоняйте, позвоните.',
     marks: 'Голубые глаза, белая грудь',
@@ -129,7 +120,6 @@ const DETAIL_SEEDS: Record<string, DetailSeed> = {
     contacts: DEMO_CONTACTS(7),
   },
   p8: {
-    petName: null,
     description:
       'Кот сидел на дереве во дворе, сняли. Худой, но спокойный. Ищем хозяев или передержку.',
     marks: 'Серый с белыми лапами',
@@ -140,7 +130,6 @@ const DETAIL_SEEDS: Record<string, DetailSeed> = {
     contacts: DEMO_CONTACTS(8),
   },
   p9: {
-    petName: 'Мурка',
     description:
       'Мурка не вернулась домой после прогулки. Обычно ходит недалеко. Ласковая, идёт на руки. Если видели — напишите.',
     marks: 'Зелёные глаза, чёрная шерсть',
@@ -151,7 +140,6 @@ const DETAIL_SEEDS: Record<string, DetailSeed> = {
     contacts: DEMO_CONTACTS(9),
   },
   p10: {
-    petName: null,
     description:
       'Пёс бегал по дороге, чуть не попал под машину. Поймали, держим у себя. Явно домашний, знает команды. Ищем хозяев.',
     marks: 'Тёмный ошейник, крупный',
@@ -162,7 +150,6 @@ const DETAIL_SEEDS: Record<string, DetailSeed> = {
     contacts: DEMO_CONTACTS(10),
   },
   p11: {
-    petName: 'Бублик',
     description:
       'Бублик убежал из двора, когда открыли калитку. Дружелюбный, но может испугаться. Есть микрочип. Вознаграждение.',
     marks: 'Пятнистая спина, синий ошейник',
@@ -173,7 +160,6 @@ const DETAIL_SEEDS: Record<string, DetailSeed> = {
     contacts: DEMO_CONTACTS(11),
   },
   p12: {
-    petName: null,
     description:
       'Кошка сидела у подъезда, очень ласковая. Похоже, домашняя. Временно держим, ищем хозяев.',
     marks: 'Белая грудь, пушистый хвост',
@@ -197,7 +183,6 @@ export function getPostDetail(id: string): PostDetail | null {
 
   return {
     ...post,
-    petName: seed.petName,
     description: seed.description,
     marks: seed.marks,
     microchip: seed.microchip,

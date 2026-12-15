@@ -13,6 +13,7 @@ export type PostSummary = {
   kind: PostKind;
   species: Species;
   sex: PostSex;
+  petName: string | null;
   breedId: number | null;
   colorIds: number[];
   breed: string;
@@ -33,6 +34,7 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'lost',
     species: 'cat',
     sex: 'female',
+    petName: 'Барсик',
     breedId: 2,
     colorIds: [5, 7],
     breed: 'Британская короткошёрстная',
@@ -47,6 +49,7 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'found',
     species: 'dog',
     sex: null,
+    petName: null,
     breedId: 12,
     colorIds: [6],
     breed: 'Беспородная',
@@ -61,6 +64,7 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'lost',
     species: 'dog',
     sex: 'male',
+    petName: 'Рекс',
     breedId: 14,
     colorIds: [1, 6],
     breed: 'Немецкая овчарка',
@@ -75,6 +79,7 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'found',
     species: 'cat',
     sex: 'female',
+    petName: null,
     breedId: 3,
     colorIds: [2, 3],
     breed: 'Шотландская вислоухая',
@@ -89,6 +94,7 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'lost',
     species: 'cat',
     sex: 'male',
+    petName: 'Марсик',
     breedId: 4,
     colorIds: [3],
     breed: 'Мейн-кун',
@@ -103,6 +109,7 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'found',
     species: 'dog',
     sex: 'female',
+    petName: null,
     breedId: 16,
     colorIds: [5, 7],
     breed: 'Вельш-корги',
@@ -117,6 +124,7 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'lost',
     species: 'dog',
     sex: 'female',
+    petName: 'Луна',
     breedId: 15,
     colorIds: [2, 3],
     breed: 'Хаски',
@@ -131,6 +139,7 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'found',
     species: 'cat',
     sex: null,
+    petName: null,
     breedId: 1,
     colorIds: [2],
     breed: 'Беспородная',
@@ -145,6 +154,7 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'lost',
     species: 'cat',
     sex: 'female',
+    petName: 'Мурка',
     breedId: 6,
     colorIds: [5],
     breed: 'Сфинкс',
@@ -159,6 +169,7 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'found',
     species: 'dog',
     sex: null,
+    petName: null,
     breedId: 13,
     colorIds: [7, 8],
     breed: 'Лабрадор-ретривер',
@@ -173,6 +184,7 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'lost',
     species: 'dog',
     sex: 'male',
+    petName: 'Бублик',
     breedId: 20,
     colorIds: [1],
     breed: 'Мопс',
@@ -187,6 +199,7 @@ export const SAMPLE_POSTS: PostSummary[] = [
     kind: 'found',
     species: 'cat',
     sex: 'female',
+    petName: null,
     breedId: 2,
     colorIds: [5, 6],
     breed: 'Британская короткошёрстная',
