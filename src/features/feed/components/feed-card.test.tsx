@@ -52,6 +52,13 @@ describe('FeedCard', () => {
     expect(screen.queryByText('Британская короткошёрстная')).toBeNull();
   });
 
+  it('accepts a custom meta line without distance', async () => {
+    await render(<FeedCard meta="30 мин назад" onPress={() => {}} post={post} />);
+
+    expect(screen.getByText('30 мин назад')).toBeTruthy();
+    expect(screen.queryByText(/км/)).toBeNull();
+  });
+
   it('calls onPress when the card is pressed', async () => {
     const onPress = jest.fn();
     await render(<FeedCard onPress={onPress} post={post} />);

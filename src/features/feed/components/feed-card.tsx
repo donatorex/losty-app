@@ -16,15 +16,26 @@ const CARD_GAP = 14;
 type FeedCardProps = {
   post: PostSummary;
   onPress: () => void;
+  meta?: string;
+  cardBorderColor?: string;
+  pressFeedback?: 'opacity' | 'none';
 };
 
-export function FeedCard({ post, onPress }: FeedCardProps) {
+export function FeedCard({
+  post,
+  onPress,
+  meta: metaOverride,
+  cardBorderColor,
+  pressFeedback = 'opacity',
+}: FeedCardProps) {
   const title = getPostTitle(post);
   const breed = post.breed.trim();
-  const meta = formatPostMeta({
-    eventAt: post.eventAt,
-    distanceMeters: distanceFromCenter(post),
-  });
+  const meta =
+    metaOverride ??
+    formatPostMeta({
+      eventAt: post.eventAt,
+      distanceMeters: distanceFromCenter(post),
+    });
   const gradient = useMemo(
     () => [hexToRgba(palette.status[post.kind], 0.19), 'rgba(255, 255, 255, 0)'] as const,
     [post.kind],
@@ -36,9 +47,12 @@ export function FeedCard({ post, onPress }: FeedCardProps) {
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.shadow, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.shadow,
+        pressed && pressFeedback === 'opacity' && styles.pressed,
+      ]}
     >
-      <View style={styles.card}>
+      <View style={[styles.card, cardBorderColor ? { borderColor: cardBorderColor } : null]}>
         <LinearGradient
           colors={gradient}
           locations={[0, 0.62]}

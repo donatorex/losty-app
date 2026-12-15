@@ -21,6 +21,7 @@ export default function RootLayout() {
           <Stack.Screen name="post/[id]" />
           <Stack.Screen name="author/[id]" />
           <Stack.Screen name="auth/[mode]" />
+          <Stack.Screen name="settings" />
         </Stack>
       </SafeAreaProvider>
     </GestureHandlerRootView>

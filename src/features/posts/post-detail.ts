@@ -96,7 +96,7 @@ const DETAIL_SEEDS: Record<string, DetailSeed> = {
     microchip: null,
     rewardKzt: 25000,
     photoKeys: ['cat3', 'cat1'],
-    author: { name: 'Тимур А.', initials: 'ТА' },
+    author: { name: 'Айгуль К.', initials: 'АК' },
     contacts: DEMO_CONTACTS(5),
   },
   p6: {
@@ -106,7 +106,7 @@ const DETAIL_SEEDS: Record<string, DetailSeed> = {
     microchip: null,
     rewardKzt: null,
     photoKeys: ['dog2', 'dog3'],
-    author: { name: 'Асель Ж.', initials: 'АЖ' },
+    author: { name: 'Айгуль К.', initials: 'АК' },
     contacts: DEMO_CONTACTS(6),
   },
   p7: {
@@ -136,7 +136,7 @@ const DETAIL_SEEDS: Record<string, DetailSeed> = {
     microchip: null,
     rewardKzt: 15000,
     photoKeys: ['cat1', 'cat3'],
-    author: { name: 'Камила Т.', initials: 'КТ' },
+    author: { name: 'Айгуль К.', initials: 'АК' },
     contacts: DEMO_CONTACTS(9),
   },
   p10: {
@@ -146,7 +146,7 @@ const DETAIL_SEEDS: Record<string, DetailSeed> = {
     microchip: null,
     rewardKzt: null,
     photoKeys: ['dog1', 'dog2', 'dog3'],
-    author: { name: 'Санжар К.', initials: 'СК' },
+    author: { name: 'Айгуль К.', initials: 'АК' },
     contacts: DEMO_CONTACTS(10),
   },
   p11: {

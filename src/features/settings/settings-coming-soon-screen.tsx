@@ -1,41 +1,44 @@
+import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, radii, typography } from '@/theme/tokens';
+import { colors, palette, radii, typography } from '@/theme/tokens';
 
-type AuthorProfileScreenProps = {
-  name?: string;
-  initials?: string;
+type SettingsComingSoonScreenProps = {
   onBack: () => void;
 };
 
-export function AuthorProfileScreen({ name, initials, onBack }: AuthorProfileScreenProps) {
+export function SettingsComingSoonScreen({ onBack }: SettingsComingSoonScreenProps) {
   const insets = useSafeAreaInsets();
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 20 }]}>
       <View style={styles.center}>
-        <View style={styles.avatar}>
-          <Text maxFontSizeMultiplier={1.2} style={styles.initials}>
-            {initials ?? '?'}
-          </Text>
+        <View style={styles.icon}>
+          <SymbolView
+            accessible={false}
+            name="gearshape"
+            size={28}
+            tintColor={colors.text}
+            weight="semibold"
+          />
         </View>
-        <Text maxFontSizeMultiplier={1.3} style={styles.name}>
-          {name ?? 'Профиль автора'}
+        <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={styles.title}>
+          Настройки
         </Text>
         <Text maxFontSizeMultiplier={1.4} style={styles.hint}>
-          Профиль автора скоро появится.
+          Скоро появится.
         </Text>
       </View>
 
       <Pressable
-        accessibilityLabel="Вернуться к объявлению"
+        accessibilityLabel="Вернуться в профиль"
         accessibilityRole="button"
         onPress={onBack}
         style={({ pressed }) => [styles.button, pressed && styles.pressed]}
       >
         <Text maxFontSizeMultiplier={1.3} style={styles.buttonText}>
-          Вернуться к объявлению
+          Вернуться в профиль
         </Text>
       </Pressable>
     </View>
@@ -54,21 +57,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
   },
-  avatar: {
+  icon: {
     width: 72,
     height: 72,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radii.pill,
-    backgroundColor: colors.text,
     marginBottom: 6,
+    borderRadius: radii.pill,
+    backgroundColor: palette.paper['100'],
   },
-  initials: {
-    ...typography.title2,
-    color: colors.surface,
-    fontWeight: '700',
-  },
-  name: {
+  title: {
     ...typography.title2,
     color: colors.text,
     textAlign: 'center',
@@ -91,6 +89,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   pressed: {
-    opacity: 0.8,
+    backgroundColor: colors.brandPressed,
   },
 });

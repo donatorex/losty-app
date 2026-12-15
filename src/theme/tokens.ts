@@ -48,6 +48,7 @@ export const colors = {
   brand: '#F66C46',
   brandPressed: '#E85E38',
   brandTint: '#FDE4DB',
+  danger: '#E5484D',
 } as const;
 
 export const radii = {
