@@ -152,4 +152,49 @@ describe('PostDetailScreen', () => {
 
     expect(onOpenAuth).toHaveBeenCalledWith('login');
   });
+
+  it('shows the owner actions and deletes via the close sheet', async () => {
+    const onEdit = jest.fn();
+    const onShowOnMap = jest.fn();
+    const onRemovePost = jest.fn();
+    const onDeleted = jest.fn();
+
+    await render(
+      <SafeAreaTestProvider>
+        <PostDetailScreen
+          isOwner
+          onBack={() => {}}
+          onDeleted={onDeleted}
+          onEdit={onEdit}
+          onOpenAuth={() => {}}
+          onOpenAuthor={() => {}}
+          onRemovePost={onRemovePost}
+          onShowOnMap={onShowOnMap}
+          post={detail('p1')}
+        />
+      </SafeAreaTestProvider>,
+    );
+
+    expect(screen.getByLabelText('Редактировать объявление')).toBeTruthy();
+    expect(screen.getByLabelText('Показать на карте')).toBeTruthy();
+    expect(screen.getByLabelText('Удалить объявление')).toBeTruthy();
+    expect(screen.queryByLabelText('Написать автору')).toBeNull();
+
+    await fireEvent.press(screen.getByLabelText('Редактировать объявление'));
+    await fireEvent.press(screen.getByLabelText('Показать на карте'));
+
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onShowOnMap).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByLabelText('Удалить объявление'));
+
+    await waitFor(() => {
+      expect(screen.getByText('Закрыть объявление?')).toBeTruthy();
+    });
+
+    await fireEvent.press(screen.getByLabelText('Питомец вернулся домой'));
+
+    expect(onRemovePost).toHaveBeenCalledTimes(1);
+    expect(onDeleted).toHaveBeenCalledTimes(1);
+  });
 });

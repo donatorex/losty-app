@@ -4,6 +4,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getPostDetail } from '@/features/posts/post-detail';
 import { PostDetailScreen } from '@/features/posts/post-detail-screen';
+import { isMyPostId } from '@/features/profile/profile-data';
+import { useMapUiStore } from '@/stores/map-ui';
+import { useMyPostsStore } from '@/stores/my-posts';
 import { colors, radii, typography } from '@/theme/tokens';
 
 function NotFound({ onBack }: { onBack: () => void }) {
@@ -34,6 +37,14 @@ export default function PostDetailRoute() {
   const router = useRouter();
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
   const post = id ? getPostDetail(id) : null;
+  const isOwner = id ? isMyPostId(id) : false;
+  const myPosts = useMyPostsStore((state) => state.posts);
+  const pending = useMyPostsStore((state) => state.pending);
+  const removeWithUndo = useMyPostsStore((state) => state.removeWithUndo);
+  const removedMine =
+    isOwner && id !== undefined
+      ? !myPosts.some((item) => item.id === id) && pending?.removed.post.id !== id
+      : false;
 
   const goBack = () => {
     if (router.canGoBack()) {
@@ -43,11 +54,23 @@ export default function PostDetailRoute() {
     router.replace('/');
   };
 
-  if (!post) return <NotFound onBack={goBack} />;
+  if (!post || removedMine) return <NotFound onBack={goBack} />;
+
+  const showOnMap = () => {
+    useMapUiStore.getState().requestFocus(post.id);
+    if (router.canGoBack()) {
+      router.dismissTo('/');
+      return;
+    }
+    router.replace('/');
+  };
 
   return (
     <PostDetailScreen
+      isOwner={isOwner}
       onBack={goBack}
+      onDeleted={goBack}
+      onEdit={() => router.push({ pathname: '/post/edit/[id]', params: { id: post.id } })}
       onOpenAuth={(mode) =>
         router.push({ pathname: '/auth/[mode]', params: { mode, postId: post.id } })
       }
@@ -61,6 +84,10 @@ export default function PostDetailRoute() {
           },
         })
       }
+      onRemovePost={() => {
+        removeWithUndo(post.id);
+      }}
+      onShowOnMap={showOnMap}
       post={post}
     />
   );

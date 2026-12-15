@@ -1,18 +1,20 @@
 import { Images } from '@maplibre/maplibre-react-native';
 import type { CameraRef, MapRef, PressEvent } from '@maplibre/maplibre-react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeSyntheticEvent } from 'react-native';
 
 import { MiniCard } from '@/features/posts/components/mini-card';
-import { countActiveFilterGroups, filterPosts } from '@/features/posts/filters';
+import { countActiveFilterGroups, DEFAULT_FILTERS, filterPosts } from '@/features/posts/filters';
 import type { PostFilters } from '@/features/posts/filters';
 import { SAMPLE_POSTS } from '@/features/posts/sample-posts';
 import type { PostSummary } from '@/features/posts/sample-posts';
 import type { Species } from '@/features/posts/reference';
 import { postsToFeatureCollection } from '@/features/posts/to-features';
+import { useVisiblePosts } from '@/features/posts/use-visible-posts';
+import { PostRemovalToast } from '@/features/profile/components/post-removal-toast';
 import { usePostFiltersStore } from '@/stores/post-filters';
 import { useMapRadiusStore } from '@/stores/map-radius';
 import { useMapUiStore } from '@/stores/map-ui';
@@ -39,11 +41,14 @@ export function MapScreen() {
   const mapRef = useRef<MapRef>(null);
   const keepSelectionOnBlur = useRef(false);
   const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isFocused = useIsFocused();
   const selectedId = useMapUiStore((state) => state.selectedId);
   const exitingId = useMapUiStore((state) => state.exitingId);
+  const focusPostId = useMapUiStore((state) => state.focusPostId);
   const selectPost = useMapUiStore((state) => state.select);
   const clear = useMapUiStore((state) => state.clear);
   const finishExit = useMapUiStore((state) => state.finishExit);
+  const consumeFocus = useMapUiStore((state) => state.consumeFocus);
 
   const filters = usePostFiltersStore((state) => state.filters);
   const setKind = usePostFiltersStore((state) => state.setKind);
@@ -60,8 +65,11 @@ export function MapScreen() {
   const closeRadius = useMapRadiusStore((state) => state.close);
 
   const [sheetVisible, setSheetVisible] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
+  const pendingFocusRef = useRef<string | null>(null);
 
-  const posts = __DEV__ ? SAMPLE_POSTS : EMPTY_POSTS;
+  const basePosts = __DEV__ ? SAMPLE_POSTS : EMPTY_POSTS;
+  const posts = useVisiblePosts(basePosts);
   const filteredPosts = useMemo(() => filterPosts(posts, filters), [filters, posts]);
   const activeGroupCount = useMemo(() => countActiveFilterGroups(filters), [filters]);
   const center = useMemo<[number, number] | null>(
@@ -122,6 +130,44 @@ export function MapScreen() {
       useMapUiStore.getState().finishExit(exitingId);
     }
   }, [exitingId, visiblePosts]);
+
+  const applyFocus = useCallback(
+    (post: PostSummary) => {
+      usePostFiltersStore.setState({ filters: DEFAULT_FILTERS });
+      useMapRadiusStore.getState().close();
+      selectPost(post.id);
+      cameraRef.current?.easeTo({
+        center: [post.lng, post.lat],
+        zoom: 15,
+        duration: motion.sheet,
+        easing: 'ease',
+      });
+    },
+    [selectPost],
+  );
+
+  useEffect(() => {
+    if (!isFocused || !focusPostId) return;
+    const post = posts.find((item) => item.id === focusPostId);
+    consumeFocus();
+    if (!post) return;
+    if (mapReady) {
+      applyFocus(post);
+      return;
+    }
+    pendingFocusRef.current = post.id;
+  }, [applyFocus, consumeFocus, focusPostId, isFocused, mapReady, posts]);
+
+  useEffect(() => {
+    if (!isFocused || !mapReady) return;
+    const pendingId = pendingFocusRef.current;
+    if (!pendingId) return;
+    pendingFocusRef.current = null;
+    const post = posts.find((item) => item.id === pendingId);
+    if (post) applyFocus(post);
+  }, [applyFocus, isFocused, mapReady, posts]);
+
+  const handleMapReady = useCallback(() => setMapReady(true), []);
 
   const fitRadius = useCallback(
     (anchor: [number, number], radius: number) => {
@@ -303,6 +349,7 @@ export function MapScreen() {
         mapRef={mapRef}
         onLongPress={handleLongPress}
         onPress={clear}
+        onReady={handleMapReady}
       >
         {mapContent}
       </MemoMapCanvas>
@@ -346,6 +393,8 @@ export function MapScreen() {
         posts={posts}
         visible={sheetVisible}
       />
+
+      <PostRemovalToast />
     </View>
   );
 }

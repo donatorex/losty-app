@@ -1,16 +1,11 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 
-import type { PostSummary } from '@/features/posts/sample-posts';
 import { DEMO_ME, DEMO_MY_POSTS } from '@/features/profile/profile-data';
-import type { RemovedPost } from '@/features/profile/profile-data';
+import { useMyPostsStore } from '@/stores/my-posts';
 import { SafeAreaTestProvider } from '@/test/safe-area';
 import { ProfileScreen } from './profile-screen';
 import type { ProfileScreenProps } from './profile-screen';
-
-function removedPost(post: PostSummary): RemovedPost {
-  return { post, index: DEMO_MY_POSTS.findIndex((item) => item.id === post.id) };
-}
 
 async function renderProfile(overrides: Partial<ProfileScreenProps> = {}) {
   const props: ProfileScreenProps = {
@@ -19,8 +14,6 @@ async function renderProfile(overrides: Partial<ProfileScreenProps> = {}) {
     isOwner: true,
     onOpenPost: jest.fn(),
     onOpenSettings: jest.fn(),
-    onRemovePost: jest.fn((post: PostSummary) => removedPost(post)),
-    onRestorePost: jest.fn(),
     onCreatePost: jest.fn(),
     ...overrides,
   };
@@ -35,6 +28,10 @@ async function renderProfile(overrides: Partial<ProfileScreenProps> = {}) {
 }
 
 describe('ProfileScreen', () => {
+  beforeEach(() => {
+    useMyPostsStore.getState().reset();
+  });
+
   it('renders the Journal header and the author posts', async () => {
     const { view } = await renderProfile();
 
@@ -59,7 +56,7 @@ describe('ProfileScreen', () => {
   });
 
   it('opens the close sheet and resolves the post', async () => {
-    const { props, view } = await renderProfile();
+    const { view } = await renderProfile();
 
     await fireEvent.press(view.getAllByLabelText('Удалить объявление')[0]);
 
@@ -69,18 +66,18 @@ describe('ProfileScreen', () => {
 
     await fireEvent.press(view.getByLabelText('Питомец вернулся домой'));
 
-    expect(props.onRemovePost).toHaveBeenCalledWith(expect.objectContaining({ id: 'p9' }), 'home');
+    expect(useMyPostsStore.getState().posts.some((post) => post.id === 'p9')).toBe(false);
+    expect(useMyPostsStore.getState().pending?.removed.post.id).toBe('p9');
     expect(await view.findByText('Объявление удалено')).toBeTruthy();
 
     await fireEvent.press(view.getByLabelText('Отменить удаление'));
 
-    expect(props.onRestorePost).toHaveBeenCalledWith(
-      expect.objectContaining({ post: expect.objectContaining({ id: 'p9' }) }),
-    );
+    expect(useMyPostsStore.getState().posts.some((post) => post.id === 'p9')).toBe(true);
+    expect(useMyPostsStore.getState().pending).toBeNull();
   });
 
   it('deletes a post without the home mark', async () => {
-    const { props, view } = await renderProfile();
+    const { view } = await renderProfile();
 
     await fireEvent.press(view.getAllByLabelText('Удалить объявление')[0]);
     await waitFor(() => {
@@ -89,10 +86,7 @@ describe('ProfileScreen', () => {
 
     await fireEvent.press(view.getByLabelText('Просто удалить'));
 
-    expect(props.onRemovePost).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'p9' }),
-      'delete',
-    );
+    expect(useMyPostsStore.getState().posts.some((post) => post.id === 'p9')).toBe(false);
     expect(await view.findByText('Объявление удалено')).toBeTruthy();
   });
 
@@ -102,7 +96,6 @@ describe('ProfileScreen', () => {
       isOwner: false,
       onBack,
       onOpenSettings: undefined,
-      onRemovePost: undefined,
     });
 
     expect(view.getByText('Автор')).toBeTruthy();
@@ -126,7 +119,7 @@ describe('ProfileScreen', () => {
   });
 
   it('hides the create CTA on an empty public profile', async () => {
-    const { view } = await renderProfile({ posts: [], isOwner: false, onRemovePost: undefined });
+    const { view } = await renderProfile({ posts: [], isOwner: false });
 
     expect(view.getByText('У автора пока нет объявлений')).toBeTruthy();
     expect(view.queryByText('Создать объявление')).toBeNull();

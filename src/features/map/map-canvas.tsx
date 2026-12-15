@@ -31,6 +31,7 @@ type MapCanvasProps = {
   onLongPress?: (event: NativeSyntheticEvent<PressEvent>) => void;
   onPress?: (event: NativeSyntheticEvent<PressEvent>) => void;
   onViewStateChange?: (state: ViewState) => void;
+  onReady?: () => void;
 };
 
 export function MapCanvas({
@@ -42,6 +43,7 @@ export function MapCanvas({
   onLongPress,
   onPress,
   onViewStateChange,
+  onReady,
 }: MapCanvasProps) {
   const [status, setStatus] = useState<Status>('loading');
 
@@ -84,7 +86,10 @@ export function MapCanvas({
         doubleTapHoldZoom={false}
         onLongPress={onLongPress}
         onPress={onPress}
-        onDidFinishLoadingMap={() => setStatus('ready')}
+        onDidFinishLoadingMap={() => {
+          setStatus('ready');
+          onReady?.();
+        }}
         onDidFailLoadingMap={() => setStatus('error')}
         onDidFinishRenderingFrame={onFrame}
         onRegionWillChange={handleRegionWillChange}

@@ -24,11 +24,19 @@ type UndoSnackbarProps = {
   visible: boolean;
   message: string;
   resetKey: string;
+  bottomOffset?: number;
   onUndo: () => void;
   onDismiss: () => void;
 };
 
-export function UndoSnackbar({ visible, message, resetKey, onUndo, onDismiss }: UndoSnackbarProps) {
+export function UndoSnackbar({
+  visible,
+  message,
+  resetKey,
+  bottomOffset = 8,
+  onUndo,
+  onDismiss,
+}: UndoSnackbarProps) {
   const reducedMotion = useReducedMotion();
   const translateY = useSharedValue(HIDDEN_FALLBACK);
   const dragY = useSharedValue(0);
@@ -102,7 +110,7 @@ export function UndoSnackbar({ visible, message, resetKey, onUndo, onDismiss }: 
         accessibilityLiveRegion="polite"
         onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
         pointerEvents={visible ? 'auto' : 'none'}
-        style={[styles.root, animatedStyle]}
+        style={[styles.root, { bottom: bottomOffset }, animatedStyle]}
       >
         <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={styles.title}>
           {message}
@@ -148,9 +156,8 @@ const styles = StyleSheet.create({
   root: {
     position: 'absolute',
     right: 12,
-    bottom: 8,
     left: 12,
-    zIndex: 20,
+    zIndex: 40,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,

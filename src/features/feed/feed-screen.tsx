@@ -14,6 +14,8 @@ import { filterByQuery, normalizeQuery } from '@/features/feed/feed-search';
 import { sortFeed } from '@/features/feed/feed-sort';
 import { FilterButton } from '@/features/posts/components/filter-button';
 import { FilterSheet } from '@/features/posts/components/filter-sheet';
+import { useVisiblePosts } from '@/features/posts/use-visible-posts';
+import { PostRemovalToast } from '@/features/profile/components/post-removal-toast';
 import { countActiveFilterGroups, filterPosts } from '@/features/posts/filters';
 import type { PostFilters } from '@/features/posts/filters';
 import type { PostSummary } from '@/features/posts/sample-posts';
@@ -44,6 +46,7 @@ export function FeedScreen({ posts = FEED_POSTS, bottomInset = 0 }: FeedScreenPr
   const tileWidth = Math.floor((windowWidth - GRID_GAP * (GRID_COLUMNS - 1)) / GRID_COLUMNS);
   const [sheetVisible, setSheetVisible] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const sourcePosts = useVisiblePosts(posts);
 
   const filters = usePostFiltersStore((state) => state.filters);
   const setKind = usePostFiltersStore((state) => state.setKind);
@@ -67,8 +70,8 @@ export function FeedScreen({ posts = FEED_POSTS, bottomInset = 0 }: FeedScreenPr
   }, [query]);
 
   const queryFiltered = useMemo(
-    () => filterByQuery(posts, debouncedQuery),
-    [debouncedQuery, posts],
+    () => filterByQuery(sourcePosts, debouncedQuery),
+    [debouncedQuery, sourcePosts],
   );
   const visiblePosts = useMemo(
     () => sortFeed(filterPosts(queryFiltered, filters), sort),
@@ -76,7 +79,7 @@ export function FeedScreen({ posts = FEED_POSTS, bottomInset = 0 }: FeedScreenPr
   );
   const activeGroupCount = useMemo(() => countActiveFilterGroups(filters), [filters]);
   const filtered =
-    posts.length > 0 &&
+    sourcePosts.length > 0 &&
     (normalizeQuery(debouncedQuery).length > 0 || filters.kind !== 'all' || activeGroupCount > 0);
 
   const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -184,6 +187,8 @@ export function FeedScreen({ posts = FEED_POSTS, bottomInset = 0 }: FeedScreenPr
         posts={queryFiltered}
         visible={sheetVisible}
       />
+
+      <PostRemovalToast />
     </View>
   );
 }

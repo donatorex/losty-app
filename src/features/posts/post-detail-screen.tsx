@@ -3,11 +3,13 @@ import { ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AuthMode } from '@/features/auth/auth-coming-soon-screen';
+import { ClosePostSheet } from '@/features/profile/components/close-post-sheet';
 import { AuthorActionsBar, AUTHOR_ACTIONS_BAR_HEIGHT } from './components/author-actions-bar';
 import { LoginSheet } from './components/login-sheet';
 import { PhotoViewer } from './components/photo-viewer';
 import { PostCarousel } from './components/post-carousel';
 import { PostFacts } from './components/post-facts';
+import { PostOwnerActionsBar, OWNER_ACTIONS_BAR_HEIGHT } from './components/post-owner-actions-bar';
 import type { PostDetail } from './post-detail';
 import { buildPostFacts } from './post-facts';
 import { formatPostMeta, getPostTitle } from './post-format';
@@ -15,20 +17,31 @@ import { colors, palette, typography } from '@/theme/tokens';
 
 type PostDetailScreenProps = {
   post: PostDetail;
+  isOwner?: boolean;
   onBack: () => void;
   onOpenAuth: (mode: AuthMode) => void;
   onOpenAuthor: (authorId: string) => void;
+  onEdit?: () => void;
+  onShowOnMap?: () => void;
+  onRemovePost?: () => void;
+  onDeleted?: () => void;
 };
 
 export function PostDetailScreen({
   post,
+  isOwner = false,
   onBack,
   onOpenAuth,
   onOpenAuthor,
+  onEdit,
+  onShowOnMap,
+  onRemovePost,
+  onDeleted,
 }: PostDetailScreenProps) {
   const insets = useSafeAreaInsets();
   const [loginVisible, setLoginVisible] = useState(false);
   const [photoViewerIndex, setPhotoViewerIndex] = useState<number | null>(null);
+  const [sheetVisible, setSheetVisible] = useState(false);
 
   const title = getPostTitle(post);
   const breed = post.breed.trim();
@@ -51,11 +64,22 @@ export function PostDetailScreen({
     [onOpenAuth],
   );
 
+  const openSheet = useCallback(() => setSheetVisible(true), []);
+  const closeSheet = useCallback(() => setSheetVisible(false), []);
+  const handleRemove = useCallback(() => {
+    if (!onRemovePost) return;
+    setSheetVisible(false);
+    onRemovePost();
+    onDeleted?.();
+  }, [onDeleted, onRemovePost]);
+
+  const barHeight = isOwner ? OWNER_ACTIONS_BAR_HEIGHT : AUTHOR_ACTIONS_BAR_HEIGHT;
+
   return (
     <View style={styles.root}>
       <ScrollView
         contentContainerStyle={{
-          paddingBottom: AUTHOR_ACTIONS_BAR_HEIGHT + Math.max(insets.bottom, 10) + 20,
+          paddingBottom: barHeight + Math.max(insets.bottom, 10) + 20,
         }}
         contentInsetAdjustmentBehavior="never"
         showsVerticalScrollIndicator={false}
@@ -100,18 +124,34 @@ export function PostDetailScreen({
         </View>
       </ScrollView>
 
-      <AuthorActionsBar
-        author={post.author}
-        contacts={post.contacts}
-        onAuthorPress={() => onOpenAuthor(post.author.id)}
-        onWrite={openLogin}
-      />
-      <LoginSheet
-        onClose={closeLogin}
-        onLogin={() => openAuth('login')}
-        onRegister={() => openAuth('register')}
-        visible={loginVisible}
-      />
+      {isOwner ? (
+        <PostOwnerActionsBar onDelete={openSheet} onEdit={onEdit} onShowOnMap={onShowOnMap} />
+      ) : (
+        <>
+          <AuthorActionsBar
+            author={post.author}
+            contacts={post.contacts}
+            onAuthorPress={() => onOpenAuthor(post.author.id)}
+            onWrite={openLogin}
+          />
+          <LoginSheet
+            onClose={closeLogin}
+            onLogin={() => openAuth('login')}
+            onRegister={() => openAuth('register')}
+            visible={loginVisible}
+          />
+        </>
+      )}
+
+      {isOwner ? (
+        <ClosePostSheet
+          onClose={closeSheet}
+          onDelete={handleRemove}
+          onResolve={handleRemove}
+          post={sheetVisible ? post : null}
+          visible={sheetVisible}
+        />
+      ) : null}
       <PhotoViewer
         initialIndex={photoViewerIndex ?? 0}
         onClose={() => setPhotoViewerIndex(null)}

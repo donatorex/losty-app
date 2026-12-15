@@ -19,6 +19,7 @@ export default function RootLayout() {
         >
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="post/[id]" />
+          <Stack.Screen name="post/edit/[id]" />
           <Stack.Screen name="author/[id]" />
           <Stack.Screen name="auth/[mode]" />
           <Stack.Screen name="settings" />

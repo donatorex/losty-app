@@ -6,7 +6,7 @@ const state = () => useMapUiStore.getState();
 
 describe('useMapUiStore', () => {
   beforeEach(() => {
-    useMapUiStore.setState({ selectedId: null, exitingId: null });
+    useMapUiStore.setState({ selectedId: null, exitingId: null, focusPostId: null });
   });
 
   it('selects a post and clears any exiting card', () => {
@@ -48,6 +48,16 @@ describe('useMapUiStore', () => {
 
     expect(state().selectedId).toBe('b');
     expect(state().exitingId).toBeNull();
+  });
+
+  it('stores and consumes a map focus request', () => {
+    state().requestFocus('p1');
+
+    expect(state().focusPostId).toBe('p1');
+
+    state().consumeFocus();
+
+    expect(state().focusPostId).toBeNull();
   });
 
   it('a stale finishExit cannot clear a new exiting card', () => {

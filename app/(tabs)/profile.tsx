@@ -9,8 +9,6 @@ import { useMyPostsStore } from '@/stores/my-posts';
 export default function ProfileTab() {
   const bottomInset = useBottomTabBarHeight();
   const posts = useMyPostsStore((state) => state.posts);
-  const remove = useMyPostsStore((state) => state.remove);
-  const restore = useMyPostsStore((state) => state.restore);
 
   const openPost = (post: PostSummary) => {
     router.push({ pathname: '/post/[id]', params: { id: post.id } });
@@ -23,8 +21,6 @@ export default function ProfileTab() {
       onCreatePost={() => router.push('/create')}
       onOpenPost={openPost}
       onOpenSettings={() => router.push('/settings')}
-      onRemovePost={(post) => remove(post.id)}
-      onRestorePost={restore}
       posts={posts}
       profile={DEMO_ME}
     />

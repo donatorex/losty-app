@@ -32,6 +32,10 @@ export const MY_POST_IDS = ['p9', 'p1', 'p6', 'p10', 'p5'] as const;
 const MY_POST_ID_SET = new Set<string>(MY_POST_IDS);
 const MY_AUTHOR_IDS = new Set(MY_POST_IDS.map((id) => `author-${id}`));
 
+export function isMyPostId(id: string): boolean {
+  return MY_POST_ID_SET.has(id);
+}
+
 function newestFirst(a: PostSummary, b: PostSummary): number {
   return new Date(b.eventAt).getTime() - new Date(a.eventAt).getTime();
 }
