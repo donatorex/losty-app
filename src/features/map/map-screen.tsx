@@ -15,6 +15,7 @@ import type { Species } from '@/features/posts/reference';
 import { postsToFeatureCollection } from '@/features/posts/to-features';
 import { useVisiblePosts } from '@/features/posts/use-visible-posts';
 import { PostRemovalToast } from '@/features/profile/components/post-removal-toast';
+import { useCreateMenuStore } from '@/stores/create-menu';
 import { usePostFiltersStore } from '@/stores/post-filters';
 import { useMapRadiusStore } from '@/stores/map-radius';
 import { useMapUiStore } from '@/stores/map-ui';
@@ -194,8 +195,15 @@ export function MapScreen() {
     }
   }, [fitRadius]);
 
+  const closeCreateMenu = useCallback(() => {
+    const menu = useCreateMenuStore.getState();
+    if (menu.open) menu.closeMenu();
+  }, []);
+
   const handleLongPress = useCallback(
     async (event: NativeSyntheticEvent<PressEvent>) => {
+      closeCreateMenu();
+
       if (useMapRadiusStore.getState().active) {
         closeRadius();
         return;
@@ -233,11 +241,25 @@ export function MapScreen() {
         fitRadius([next.anchor.lng, next.anchor.lat], next.radiusM);
       }
     },
-    [clear, closeRadius, fitRadius, openFromMap, openFromPost],
+    [clear, closeCreateMenu, closeRadius, fitRadius, openFromMap, openFromPost],
+  );
+
+  const handleMapPress = useCallback(() => {
+    closeCreateMenu();
+    clear();
+  }, [clear, closeCreateMenu]);
+
+  const handleInteractionChange = useCallback(
+    (active: boolean) => {
+      if (active) closeCreateMenu();
+    },
+    [closeCreateMenu],
   );
 
   const select = useCallback(
     (id: string) => {
+      closeCreateMenu();
+
       if (useMapUiStore.getState().selectedId === id) {
         clear();
         return;
@@ -247,7 +269,7 @@ export function MapScreen() {
 
       selectPost(id);
     },
-    [clear, selectPost, visiblePosts],
+    [clear, closeCreateMenu, selectPost, visiblePosts],
   );
 
   const hideCard = useCallback(
@@ -347,8 +369,9 @@ export function MapScreen() {
       <MemoMapCanvas
         cameraRef={cameraRef}
         mapRef={mapRef}
+        onInteractionChange={handleInteractionChange}
         onLongPress={handleLongPress}
-        onPress={clear}
+        onPress={handleMapPress}
         onReady={handleMapReady}
       >
         {mapContent}

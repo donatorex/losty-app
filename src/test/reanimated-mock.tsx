@@ -25,12 +25,18 @@ export function useSharedValue<T>(initial: T) {
   return api;
 }
 
+let reducedMotionForTest = false;
+
+export function setReducedMotionForTest(value: boolean) {
+  reducedMotionForTest = value;
+}
+
 export function useAnimatedStyle() {
   return {};
 }
 
 export function useReducedMotion() {
-  return false;
+  return reducedMotionForTest;
 }
 
 export function withSpring<T>(value: T, _config?: unknown, callback?: (finished: boolean) => void) {
@@ -40,6 +46,10 @@ export function withSpring<T>(value: T, _config?: unknown, callback?: (finished:
 
 export function withTiming<T>(value: T, _config?: unknown, callback?: (finished: boolean) => void) {
   callback?.(true);
+  return value;
+}
+
+export function withDelay<T>(_delay: number, value: T): T {
   return value;
 }
 
