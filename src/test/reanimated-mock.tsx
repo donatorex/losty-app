@@ -3,8 +3,16 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import type { ViewProps } from 'react-native';
 
-function AnimatedView({ children, ...props }: PropsWithChildren<ViewProps>) {
-  return <View {...props}>{children}</View>;
+type AnimatedViewProps = ViewProps & {
+  layout?: unknown;
+  entering?: unknown;
+  exiting?: unknown;
+};
+
+function AnimatedView({ children, ...props }: PropsWithChildren<AnimatedViewProps>) {
+  const { layout: _layout, entering: _entering, exiting: _exiting, ...viewProps } = props;
+
+  return <View {...viewProps}>{children}</View>;
 }
 
 export default { View: AnimatedView };
@@ -53,6 +61,14 @@ export function withDelay<T>(_delay: number, value: T): T {
   return value;
 }
 
+export function withRepeat<T>(value: T, _numberOfReps?: number, _reverse?: boolean): T {
+  return value;
+}
+
+export function withSequence<T>(...values: T[]): T {
+  return values[values.length - 1] as T;
+}
+
 export function runOnJS<T extends (...args: never[]) => unknown>(fn: T) {
   return fn;
 }
@@ -68,3 +84,12 @@ export const Easing = {
 export const FadeIn = {
   duration: () => ({}),
 };
+
+const linearTransition = {
+  duration: () => linearTransition,
+  springify: () => linearTransition,
+  damping: () => linearTransition,
+  easing: () => linearTransition,
+};
+
+export const LinearTransition = linearTransition;

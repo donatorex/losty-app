@@ -6,7 +6,7 @@ import type {
   ViewState,
   ViewStateChangeEvent,
 } from '@maplibre/maplibre-react-native';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode, Ref } from 'react';
 import type { NativeSyntheticEvent } from 'react-native';
 import { StyleSheet, Text, View } from 'react-native';
@@ -26,26 +26,39 @@ type MapCanvasProps = {
   children?: ReactNode;
   cameraRef?: Ref<CameraRef>;
   mapRef?: Ref<MapRef>;
+  initialCenter?: [number, number];
+  initialZoom?: number;
   onFrame?: () => void;
   onInteractionChange?: (active: boolean) => void;
   onLongPress?: (event: NativeSyntheticEvent<PressEvent>) => void;
   onPress?: (event: NativeSyntheticEvent<PressEvent>) => void;
   onViewStateChange?: (state: ViewState) => void;
   onReady?: () => void;
+  onError?: () => void;
 };
 
 export function MapCanvas({
   children,
   cameraRef,
   mapRef,
+  initialCenter = ALMATY_CENTER,
+  initialZoom = ALMATY_ZOOM,
   onFrame,
   onInteractionChange,
   onLongPress,
   onPress,
   onViewStateChange,
   onReady,
+  onError,
 }: MapCanvasProps) {
   const [status, setStatus] = useState<Status>('loading');
+  const hasKey = hasMapTilerKey();
+
+  useEffect(() => {
+    if (!hasKey || status === 'error') {
+      onError?.();
+    }
+  }, [hasKey, onError, status]);
 
   const handleRegionWillChange = useCallback(() => {
     onInteractionChange?.(true);
@@ -59,7 +72,7 @@ export function MapCanvas({
     [onInteractionChange, onViewStateChange],
   );
 
-  if (!hasMapTilerKey()) {
+  if (!hasKey) {
     return (
       <View style={styles.container}>
         <View style={styles.center}>
@@ -97,7 +110,7 @@ export function MapCanvas({
       >
         <Camera
           ref={cameraRef}
-          initialViewState={{ center: ALMATY_CENTER, zoom: ALMATY_ZOOM }}
+          initialViewState={{ center: initialCenter, zoom: initialZoom }}
           maxBounds={ALMATY_MAX_BOUNDS}
           minZoom={9}
           maxZoom={18}

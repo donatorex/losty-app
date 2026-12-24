@@ -30,6 +30,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ],
     'expo-dev-client',
     '@maplibre/maplibre-react-native',
+    '@react-native-community/datetimepicker',
+    [
+      'expo-image-picker',
+      {
+        photosPermission:
+          'Разрешите Losty доступ к фото, чтобы добавить снимки питомца в объявление.',
+        cameraPermission: 'Разрешите Losty доступ к камере, чтобы сфотографировать питомца.',
+        microphonePermission: false,
+      },
+    ],
   ],
   experiments: {
     typedRoutes: true,

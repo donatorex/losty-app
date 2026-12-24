@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { AccessibilityInfo, Dimensions, StyleSheet } from 'react-native';
 
 import { computeGooeyLayout, computePillMotion } from '@/features/create/gooey-layout';
@@ -7,6 +8,10 @@ import { useCreateMenuStore } from '@/stores/create-menu';
 import { useMapUiStore } from '@/stores/map-ui';
 import { setReducedMotionForTest } from '@/test/reanimated-mock';
 import { getFabPressStyle, GooeyCreateMenu } from './gooey-create-menu';
+
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+
+const push = router.push as unknown as jest.Mock;
 
 const anchor = { x: 170.5, y: 766, width: 52, height: 52 };
 
@@ -19,6 +24,7 @@ describe('GooeyCreateMenu', () => {
     useCreateMenuStore.getState().reset();
     useMapUiStore.setState({ selectedId: null, exitingId: null, focusPostId: null });
     jest.clearAllMocks();
+    push.mockClear();
   });
 
   it('renders nothing when closed without an anchor', async () => {
@@ -58,7 +64,7 @@ describe('GooeyCreateMenu', () => {
     expect(useCreateMenuStore.getState().open).toBe(false);
   });
 
-  it('closes from the lost action only', async () => {
+  it('closes from the lost action and opens the lost wizard', async () => {
     useCreateMenuStore.setState({ open: true, anchor });
 
     await render(<GooeyCreateMenu />);
@@ -66,12 +72,14 @@ describe('GooeyCreateMenu', () => {
     await fireEvent.press(screen.getByLabelText(LOST_LABEL));
 
     expect(useCreateMenuStore.getState().open).toBe(false);
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith('/create/lost');
     await waitFor(() => {
       expect(screen.queryByTestId('gooey-create-menu')).toBeNull();
     });
   });
 
-  it('closes from the found action only', async () => {
+  it('closes from the found action without navigation', async () => {
     useCreateMenuStore.setState({ open: true, anchor });
 
     await render(<GooeyCreateMenu />);
@@ -79,6 +87,7 @@ describe('GooeyCreateMenu', () => {
     await fireEvent.press(screen.getByLabelText(FOUND_LABEL));
 
     expect(useCreateMenuStore.getState().open).toBe(false);
+    expect(push).not.toHaveBeenCalled();
     await waitFor(() => {
       expect(screen.queryByTestId('gooey-create-menu')).toBeNull();
     });

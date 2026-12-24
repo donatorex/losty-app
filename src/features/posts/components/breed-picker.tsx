@@ -25,6 +25,8 @@ type BreedPickerProps = {
   selectedBreedId: number | null;
   onSelect: (breedId: number | null) => void;
   onBack: () => void;
+  showAnyOption?: boolean;
+  backAccessibilityLabel?: string;
 };
 
 const POPULAR_TITLE = 'Популярные';
@@ -32,7 +34,14 @@ const POPULAR_TITLE = 'Популярные';
 type PickerBreed = Breed & { rowKey: string };
 type PickerSection = { title: string; data: PickerBreed[] };
 
-export function BreedPicker({ species, selectedBreedId, onSelect, onBack }: BreedPickerProps) {
+export function BreedPicker({
+  species,
+  selectedBreedId,
+  onSelect,
+  onBack,
+  showAnyOption = true,
+  backAccessibilityLabel = 'Назад к фильтрам',
+}: BreedPickerProps) {
   const [query, setQuery] = useState('');
   const searching = normalizeBreedQuery(query).length > 0;
 
@@ -92,7 +101,7 @@ export function BreedPicker({ species, selectedBreedId, onSelect, onBack }: Bree
     >
       <View style={styles.header}>
         <Pressable
-          accessibilityLabel="Назад к фильтрам"
+          accessibilityLabel={backAccessibilityLabel}
           accessibilityRole="button"
           hitSlop={8}
           onPress={onBack}
@@ -161,7 +170,7 @@ export function BreedPicker({ species, selectedBreedId, onSelect, onBack }: Bree
           </View>
         }
         ListHeaderComponent={
-          searching ? undefined : (
+          searching || !showAnyOption ? undefined : (
             <Pressable
               accessibilityLabel="Любая порода"
               accessibilityRole="button"

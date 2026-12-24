@@ -26,14 +26,19 @@ import type { SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { easeOut } from '@/theme/easing';
-import { motion, palette, radii, typography } from '@/theme/tokens';
+import { colors, motion, palette, radii, shadows, typography } from '@/theme/tokens';
 
-type PhotoViewerProps = {
+export type PhotoViewerContentProps = {
   photos: ImageSourcePropType[];
   initialIndex: number;
   title: string;
-  visible: boolean;
   onClose: () => void;
+  onCrop?: (index: number) => void;
+  onDelete?: (index: number) => void;
+};
+
+type PhotoViewerProps = PhotoViewerContentProps & {
+  visible: boolean;
 };
 
 type PhotoPagerProps = {
@@ -42,6 +47,8 @@ type PhotoPagerProps = {
   title: string;
   dragY: SharedValue<number>;
   onClose: () => void;
+  onCrop?: (index: number) => void;
+  onDelete?: (index: number) => void;
 };
 
 const DISMISS_DISTANCE = 120;
@@ -65,13 +72,22 @@ export function clampPhotoIndex(offsetX: number, width: number, count: number): 
   return Math.max(0, Math.min(count - 1, Math.round(offsetX / width)));
 }
 
-function PhotoPager({ photos, initialIndex, title, dragY, onClose }: PhotoPagerProps) {
+function PhotoPager({
+  photos,
+  initialIndex,
+  title,
+  dragY,
+  onClose,
+  onCrop,
+  onDelete,
+}: PhotoPagerProps) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const [index, setIndex] = useState(initialIndex);
   const startY = useSharedValue(0);
   const hasMultiple = photos.length > 1;
+  const hasDock = Boolean(onCrop || onDelete);
 
   const syncIndex = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -174,19 +190,113 @@ function PhotoPager({ photos, initialIndex, title, dragY, onClose }: PhotoPagerP
             pressed && styles.pressed,
           ]}
         >
-          <SymbolView name="xmark" size={19} tintColor={palette.ink['900']} weight="semibold" />
+          <SymbolView name="xmark" size={19} tintColor={colors.text} weight="semibold" />
         </Pressable>
+
+        {hasDock ? (
+          <View style={[styles.dock, { bottom: insets.bottom + 20 }]}>
+            {onCrop ? (
+              <Pressable
+                accessibilityLabel="Обрезать"
+                accessibilityRole="button"
+                onPress={() => onCrop?.(index)}
+                style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
+                testID="photo-viewer-crop"
+              >
+                <SymbolView name="crop" size={18} tintColor={colors.text} weight="semibold" />
+                <Text maxFontSizeMultiplier={1.3} style={styles.actionText}>
+                  Обрезать
+                </Text>
+              </Pressable>
+            ) : null}
+
+            {onDelete ? (
+              <Pressable
+                accessibilityLabel="Удалить"
+                accessibilityRole="button"
+                onPress={() => onDelete?.(index)}
+                style={({ pressed }) => [
+                  styles.action,
+                  styles.actionDanger,
+                  pressed && styles.actionDangerPressed,
+                ]}
+                testID="photo-viewer-delete"
+              >
+                <SymbolView
+                  name="trash"
+                  size={18}
+                  tintColor={palette.paper['0']}
+                  weight="semibold"
+                />
+                <Text
+                  maxFontSizeMultiplier={1.3}
+                  style={[styles.actionText, styles.actionDangerText]}
+                >
+                  Удалить
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
       </Animated.View>
     </GestureDetector>
   );
 }
 
-export function PhotoViewer({ photos, initialIndex, title, visible, onClose }: PhotoViewerProps) {
+export function PhotoViewerContent({
+  photos,
+  initialIndex,
+  title,
+  onClose,
+  onCrop,
+  onDelete,
+}: PhotoViewerContentProps) {
+  const dragY = useSharedValue(0);
+  const initial = Math.max(0, Math.min(Math.max(photos.length - 1, 0), initialIndex));
+
+  const backdropStyle = useAnimatedStyle(() => {
+    const raw = dragY.get();
+    const distance = raw < 0 ? -raw : raw;
+    const t = distance >= BACKDROP_FADE_DISTANCE ? 1 : distance / BACKDROP_FADE_DISTANCE;
+    const fade = 1 - t * t;
+
+    return { opacity: fade };
+  });
+
+  return (
+    <View style={styles.modalRoot} testID="photo-viewer-content">
+      <Animated.View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]}
+      />
+      <View accessibilityViewIsModal style={styles.content}>
+        <PhotoPager
+          dragY={dragY}
+          initialIndex={initial}
+          onClose={onClose}
+          onCrop={onCrop}
+          onDelete={onDelete}
+          photos={photos}
+          title={title}
+        />
+      </View>
+    </View>
+  );
+}
+
+export function PhotoViewer({
+  photos,
+  initialIndex,
+  title,
+  visible,
+  onClose,
+  onCrop,
+  onDelete,
+}: PhotoViewerProps) {
   const reducedMotion = useReducedMotion();
   const [mounted, setMounted] = useState(visible);
   const [session, setSession] = useState(0);
   const progress = useSharedValue(0);
-  const dragY = useSharedValue(0);
   const initial = Math.max(0, Math.min(Math.max(photos.length - 1, 0), initialIndex));
   const exitDuration = Math.round(motion.base * 0.8);
 
@@ -194,12 +304,11 @@ export function PhotoViewer({ photos, initialIndex, title, visible, onClose }: P
 
   useEffect(() => {
     if (visible) {
-      dragY.set(0);
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setMounted(true);
       setSession((value) => value + 1);
     }
-  }, [dragY, visible]);
+  }, [visible]);
 
   useEffect(() => {
     if (!mounted) return;
@@ -222,14 +331,6 @@ export function PhotoViewer({ photos, initialIndex, title, visible, onClose }: P
       }),
     );
   }, [exitDuration, mounted, progress, reducedMotion, unmount, visible]);
-  const backdropStyle = useAnimatedStyle(() => {
-    const raw = dragY.get();
-    const distance = raw < 0 ? -raw : raw;
-    const t = distance >= BACKDROP_FADE_DISTANCE ? 1 : distance / BACKDROP_FADE_DISTANCE;
-    const fade = 1 - t * t;
-
-    return { opacity: progress.get() * fade };
-  });
 
   const contentStyle = useAnimatedStyle(() => ({ opacity: progress.get() }));
 
@@ -244,22 +345,17 @@ export function PhotoViewer({ photos, initialIndex, title, visible, onClose }: P
         transparent
         visible={mounted}
       >
-        <View style={styles.modalRoot}>
-          <Animated.View
-            pointerEvents="none"
-            style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]}
+        <Animated.View style={[styles.content, contentStyle]}>
+          <PhotoViewerContent
+            initialIndex={initial}
+            key={`${initial}-${photos.length}-${session}`}
+            onClose={onClose}
+            onCrop={onCrop}
+            onDelete={onDelete}
+            photos={photos}
+            title={title}
           />
-          <Animated.View accessibilityViewIsModal style={[styles.content, contentStyle]}>
-            <PhotoPager
-              dragY={dragY}
-              initialIndex={initial}
-              key={`${initial}-${session}`}
-              onClose={onClose}
-              photos={photos}
-              title={title}
-            />
-          </Animated.View>
-        </View>
+        </Animated.View>
       </Modal>
     </>
   );
@@ -305,7 +401,50 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radii.pill,
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    ...shadows['1'],
+  },
+  dock: {
+    position: 'absolute',
+    right: 20,
+    left: 20,
+    zIndex: 5,
+    flexDirection: 'row',
+    gap: 8,
+  },
+  action: {
+    flex: 1,
+    height: 50,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    ...shadows['1'],
+  },
+  actionPressed: {
+    opacity: 0.86,
+  },
+  actionDanger: {
+    borderColor: colors.danger,
+    backgroundColor: colors.danger,
+  },
+  actionDangerPressed: {
+    opacity: 0.86,
+  },
+  actionText: {
+    fontSize: 14,
+    lineHeight: 18,
+    fontWeight: '600',
+    color: colors.text,
+  },
+  actionDangerText: {
+    color: palette.paper['0'],
   },
   pressed: {
     opacity: 0.8,

@@ -1,4 +1,5 @@
 import { SymbolView } from 'expo-symbols';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -225,6 +226,11 @@ export function GooeyCreateMenu() {
     wasOpen.current = open;
   }, [open]);
 
+  const handleLostPress = useCallback(() => {
+    closeMenu();
+    router.push('/create/lost');
+  }, [closeMenu]);
+
   const handleFabPress = useCallback(() => {
     const menu = useCreateMenuStore.getState();
     if (!menu.anchor) return;
@@ -276,7 +282,7 @@ export function GooeyCreateMenu() {
                 ref={index === 0 ? firstActionRef : undefined}
                 accessibilityLabel={action.accessibilityLabel}
                 accessibilityRole="button"
-                onPress={closeMenu}
+                onPress={action.key === 'lost' ? handleLostPress : closeMenu}
                 style={({ pressed }) => [
                   styles.pill,
                   pressed && !reducedMotion && styles.pillPressed,

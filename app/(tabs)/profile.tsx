@@ -18,7 +18,7 @@ export default function ProfileTab() {
     <ProfileScreen
       bottomInset={bottomInset}
       isOwner
-      onCreatePost={() => router.push('/create')}
+      onCreatePost={() => router.push('/create/lost')}
       onOpenPost={openPost}
       onOpenSettings={() => router.push('/settings')}
       posts={posts}
