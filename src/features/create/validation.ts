@@ -1,7 +1,7 @@
 import type { LostFormContacts, LostFormState, LostWizardStep } from '@/features/create/lost-form';
 import { validateEventTime } from '@/features/create/date-time';
 import { isCompletePhone } from '@/features/create/phone';
-import { isValidTelegram } from '@/features/create/telegram';
+import { validateTelegram } from '@/features/create/telegram';
 
 export type LostFieldErrorField =
   'species' | 'photos' | 'petName' | 'breed' | 'sex' | 'colors' | 'time' | 'contacts';
@@ -21,12 +21,13 @@ const MESSAGES = {
   phone: 'Введите телефон полностью: +7 (777) 000-00-00',
   whatsapp: 'Введите номер WhatsApp полностью: +7 (777) 000-00-00',
   telegram: 'Проверьте Telegram: нужно от 2 до 40 символов',
+  telegramInvalid: 'Некорректный username Telegram',
 } as const;
 
 export function validateContacts(contacts: LostFormContacts): LostFieldError | null {
   const phone = contacts.phone.trim();
   const whatsapp = contacts.whatsapp.trim();
-  const telegram = contacts.telegram.trim();
+  const telegramError = validateTelegram(contacts.telegram);
 
   if (phone && !isCompletePhone(phone)) {
     return { field: 'contacts', message: MESSAGES.phone };
@@ -34,7 +35,10 @@ export function validateContacts(contacts: LostFormContacts): LostFieldError | n
   if (whatsapp && !isCompletePhone(whatsapp)) {
     return { field: 'contacts', message: MESSAGES.whatsapp };
   }
-  if (telegram && !isValidTelegram(telegram)) {
+  if (telegramError === 'charset') {
+    return { field: 'contacts', message: MESSAGES.telegramInvalid };
+  }
+  if (telegramError === 'length') {
     return { field: 'contacts', message: MESSAGES.telegram };
   }
   return null;

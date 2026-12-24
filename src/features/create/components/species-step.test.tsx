@@ -34,6 +34,22 @@ describe('SpeciesStep', () => {
     expect(onSelect).toHaveBeenNthCalledWith(2, 'dog');
   });
 
+  it('supports found copy while keeping the same cards', async () => {
+    await render(
+      <SpeciesStep
+        onSelect={jest.fn()}
+        selected={null}
+        subtitle="Выберите, кто это."
+        title="Кого вы нашли?"
+      />,
+    );
+
+    expect(screen.getByText('Кого вы нашли?')).toBeTruthy();
+    expect(screen.getByText('Выберите, кто это.')).toBeTruthy();
+    expect(screen.getByLabelText('Кошка')).toBeTruthy();
+    expect(screen.getByLabelText('Собака')).toBeTruthy();
+  });
+
   it('marks only the selected card and shows its check badge', async () => {
     await render(<SpeciesStep onSelect={jest.fn()} selected="dog" />);
 

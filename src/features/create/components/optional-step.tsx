@@ -1,13 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
-import {
-  formatRewardValue,
-  MAX_DESCRIPTION,
-  MAX_MARKS,
-  MAX_MICROCHIP,
-  MAX_REWARD_DIGITS,
-} from '@/features/create/lost-form';
+import { MAX_DESCRIPTION, MAX_MARKS, MAX_MICROCHIP } from '@/features/create/form-model';
+import { formatRewardValue, MAX_REWARD_DIGITS } from '@/features/create/lost-form';
 import { colors, palette } from '@/theme/tokens';
 
 import { WizardStepIntro } from './wizard-screen';

@@ -231,6 +231,11 @@ export function GooeyCreateMenu() {
     router.push('/create/lost');
   }, [closeMenu]);
 
+  const handleFoundPress = useCallback(() => {
+    closeMenu();
+    router.push('/create/found');
+  }, [closeMenu]);
+
   const handleFabPress = useCallback(() => {
     const menu = useCreateMenuStore.getState();
     if (!menu.anchor) return;
@@ -282,7 +287,7 @@ export function GooeyCreateMenu() {
                 ref={index === 0 ? firstActionRef : undefined}
                 accessibilityLabel={action.accessibilityLabel}
                 accessibilityRole="button"
-                onPress={action.key === 'lost' ? handleLostPress : closeMenu}
+                onPress={action.key === 'lost' ? handleLostPress : handleFoundPress}
                 style={({ pressed }) => [
                   styles.pill,
                   pressed && !reducedMotion && styles.pillPressed,

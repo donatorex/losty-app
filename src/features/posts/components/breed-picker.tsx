@@ -26,12 +26,13 @@ type BreedPickerProps = {
   onSelect: (breedId: number | null) => void;
   onBack: () => void;
   showAnyOption?: boolean;
+  noneOptionLabel?: string;
   backAccessibilityLabel?: string;
 };
 
 const POPULAR_TITLE = 'Популярные';
 
-type PickerBreed = Breed & { rowKey: string };
+type PickerBreed = Breed & { rowKey: string; isNone?: boolean };
 type PickerSection = { title: string; data: PickerBreed[] };
 
 export function BreedPicker({
@@ -40,6 +41,7 @@ export function BreedPicker({
   onSelect,
   onBack,
   showAnyOption = true,
+  noneOptionLabel,
   backAccessibilityLabel = 'Назад к фильтрам',
 }: BreedPickerProps) {
   const [query, setQuery] = useState('');
@@ -58,10 +60,27 @@ export function BreedPicker({
       ];
     }
 
-    const popular = getPopularBreeds(species).map((breed) => ({
-      ...breed,
-      rowKey: `popular-${breed.id}`,
-    }));
+    const noneRow: PickerBreed[] = noneOptionLabel
+      ? [
+          {
+            id: -1,
+            species,
+            name: noneOptionLabel,
+            sort: -1,
+            isMixed: false,
+            isActive: true,
+            rowKey: 'none-option',
+            isNone: true,
+          },
+        ]
+      : [];
+    const popular: PickerBreed[] = [
+      ...noneRow,
+      ...getPopularBreeds(species).map((breed) => ({
+        ...breed,
+        rowKey: `popular-${breed.id}`,
+      })),
+    ];
     const alphabetical = getAlphabeticalBreedSections(species).map((section) => ({
       title: section.title,
       data: section.data.map((breed) => ({
@@ -71,20 +90,24 @@ export function BreedPicker({
     }));
 
     return [{ title: POPULAR_TITLE, data: popular }, ...alphabetical];
-  }, [query, searching, species]);
+  }, [noneOptionLabel, query, searching, species]);
 
-  const renderBreedRow = (breed: Breed, selected: boolean) => (
+  const renderBreedRow = (breed: PickerBreed, selected: boolean) => (
     <Pressable
       accessibilityLabel={breed.name}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      onPress={() => onSelect(breed.id)}
+      onPress={() => (breed.isNone ? onSelect(null) : onSelect(breed.id))}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <Text
         maxFontSizeMultiplier={1.4}
         numberOfLines={1}
-        style={[styles.rowText, selected && styles.rowTextSelected]}
+        style={[
+          styles.rowText,
+          breed.isNone && styles.rowTextMuted,
+          selected && styles.rowTextSelected,
+        ]}
       >
         {breed.name}
       </Text>
@@ -196,7 +219,9 @@ export function BreedPicker({
             </Pressable>
           )
         }
-        renderItem={({ item }) => renderBreedRow(item, item.id === selectedBreedId)}
+        renderItem={({ item }) =>
+          renderBreedRow(item, item.isNone ? selectedBreedId === null : item.id === selectedBreedId)
+        }
         renderSectionHeader={({ section }) => {
           if (!section.title) return null;
           if (section.title === POPULAR_TITLE) {

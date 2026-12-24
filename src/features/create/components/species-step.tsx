@@ -21,12 +21,19 @@ const SPECIES_CARDS: readonly {
 type SpeciesStepProps = {
   selected: Species | null;
   onSelect: (species: Species) => void;
+  title?: string;
+  subtitle?: string;
 };
 
-export function SpeciesStep({ selected, onSelect }: SpeciesStepProps) {
+export function SpeciesStep({
+  selected,
+  onSelect,
+  title = 'Кто потерялся?',
+  subtitle = 'Выберите, кто у вас пропал.',
+}: SpeciesStepProps) {
   return (
     <View testID="species-step">
-      <WizardStepIntro title="Кто потерялся?" subtitle="Выберите, кто у вас пропал." />
+      <WizardStepIntro title={title} subtitle={subtitle} />
       <View style={styles.grid}>
         {SPECIES_CARDS.map(({ species, label, Face, faceWidth }) => {
           const isSelected = selected === species;

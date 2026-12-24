@@ -3,7 +3,11 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
 
-import { formatEventDate, formatEventTime } from '@/features/create/date-time';
+import {
+  formatEventDate,
+  formatEventTime,
+  formatHumanEventDate,
+} from '@/features/create/date-time';
 import { colors, palette } from '@/theme/tokens';
 
 import { DatePickerSheet } from './date-picker-sheet';
@@ -15,6 +19,7 @@ type OpenPicker = 'date' | 'time' | null;
 export type DateTimeFieldProps = {
   eventAt: string;
   onChange: (iso: string) => void;
+  variant?: 'compact' | 'stacked';
   error?: string;
   highlighted?: boolean;
   onFieldLayout?: (field: 'time', y: number) => void;
@@ -24,14 +29,16 @@ export type DateTimeFieldProps = {
 export function DateTimeField({
   eventAt,
   onChange,
+  variant = 'compact',
   error,
   highlighted = false,
   onFieldLayout,
   now,
 }: DateTimeFieldProps) {
   const [openPicker, setOpenPicker] = useState<OpenPicker>(null);
+  const stacked = variant === 'stacked';
 
-  const dateLabel = formatEventDate(eventAt);
+  const dateLabel = stacked ? formatHumanEventDate(eventAt, now) : formatEventDate(eventAt);
   const timeLabel = formatEventTime(eventAt);
   const borderColor = error ? colors.danger : highlighted ? colors.brand : colors.border;
 
@@ -62,27 +69,51 @@ export function DateTimeField({
 
   return (
     <View onLayout={handleLayout} style={styles.root} testID="date-time-field">
-      <View style={styles.row}>
+      <View style={stacked ? styles.stack : styles.row}>
         <Pressable
           accessibilityLabel="Дата"
           accessibilityRole="button"
           accessibilityValue={{ text: dateLabel }}
           onPress={() => setOpenPicker('date')}
-          style={({ pressed }) => [styles.field, { borderColor }, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            stacked ? styles.fieldStacked : styles.field,
+            { borderColor },
+            pressed && styles.pressed,
+          ]}
           testID="date-time-date"
         >
-          <SymbolView name="calendar" size={16} tintColor={palette.ink['600']} weight="semibold" />
+          {stacked ? (
+            <View style={styles.iconCircle}>
+              <SymbolView
+                name="calendar"
+                size={19}
+                tintColor={palette.ink['600']}
+                weight="semibold"
+              />
+            </View>
+          ) : (
+            <SymbolView
+              name="calendar"
+              size={16}
+              tintColor={palette.ink['600']}
+              weight="semibold"
+            />
+          )}
           <View style={styles.copy}>
             <Text maxFontSizeMultiplier={1.4} style={styles.caption}>
               Дата
             </Text>
-            <Text maxFontSizeMultiplier={1.4} numberOfLines={1} style={styles.value}>
+            <Text
+              maxFontSizeMultiplier={1.4}
+              numberOfLines={1}
+              style={stacked ? styles.valueStacked : styles.value}
+            >
               {dateLabel}
             </Text>
           </View>
           <SymbolView
             name="chevron.right"
-            size={14}
+            size={stacked ? 17 : 14}
             tintColor={palette.ink['400']}
             weight="semibold"
           />
@@ -93,21 +124,35 @@ export function DateTimeField({
           accessibilityRole="button"
           accessibilityValue={{ text: timeLabel }}
           onPress={() => setOpenPicker('time')}
-          style={({ pressed }) => [styles.field, { borderColor }, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            stacked ? styles.fieldStacked : styles.field,
+            { borderColor },
+            pressed && styles.pressed,
+          ]}
           testID="date-time-time"
         >
-          <SymbolView name="clock" size={16} tintColor={palette.ink['600']} weight="semibold" />
+          {stacked ? (
+            <View style={styles.iconCircle}>
+              <SymbolView name="clock" size={19} tintColor={palette.ink['600']} weight="semibold" />
+            </View>
+          ) : (
+            <SymbolView name="clock" size={16} tintColor={palette.ink['600']} weight="semibold" />
+          )}
           <View style={styles.copy}>
             <Text maxFontSizeMultiplier={1.4} style={styles.caption}>
               Время
             </Text>
-            <Text maxFontSizeMultiplier={1.4} numberOfLines={1} style={styles.value}>
+            <Text
+              maxFontSizeMultiplier={1.4}
+              numberOfLines={1}
+              style={stacked ? styles.valueStacked : styles.value}
+            >
               {timeLabel}
             </Text>
           </View>
           <SymbolView
             name="chevron.right"
-            size={14}
+            size={stacked ? 17 : 14}
             tintColor={palette.ink['400']}
             weight="semibold"
           />
@@ -142,6 +187,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
   },
+  stack: {
+    flexDirection: 'column',
+    gap: 10,
+  },
   field: {
     flex: 1,
     height: 56,
@@ -153,8 +202,29 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     backgroundColor: colors.surface,
   },
+  fieldStacked: {
+    width: '100%',
+    minHeight: 68,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    borderWidth: 1,
+    backgroundColor: colors.surface,
+  },
   pressed: {
     opacity: 0.82,
+  },
+  iconCircle: {
+    width: 40,
+    height: 40,
+    flexShrink: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 20,
+    backgroundColor: palette.paper['100'],
   },
   copy: {
     flex: 1,
@@ -172,6 +242,13 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
+    color: colors.text,
+  },
+  valueStacked: {
+    fontSize: 17,
+    lineHeight: 22,
+    fontWeight: '700',
+    letterSpacing: -0.25,
     color: colors.text,
   },
 });

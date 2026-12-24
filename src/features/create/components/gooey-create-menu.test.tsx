@@ -79,7 +79,7 @@ describe('GooeyCreateMenu', () => {
     });
   });
 
-  it('closes from the found action without navigation', async () => {
+  it('closes from the found action and opens the found wizard', async () => {
     useCreateMenuStore.setState({ open: true, anchor });
 
     await render(<GooeyCreateMenu />);
@@ -87,7 +87,8 @@ describe('GooeyCreateMenu', () => {
     await fireEvent.press(screen.getByLabelText(FOUND_LABEL));
 
     expect(useCreateMenuStore.getState().open).toBe(false);
-    expect(push).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith('/create/found');
     await waitFor(() => {
       expect(screen.queryByTestId('gooey-create-menu')).toBeNull();
     });

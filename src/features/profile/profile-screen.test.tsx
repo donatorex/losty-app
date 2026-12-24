@@ -14,7 +14,6 @@ async function renderProfile(overrides: Partial<ProfileScreenProps> = {}) {
     isOwner: true,
     onOpenPost: jest.fn(),
     onOpenSettings: jest.fn(),
-    onCreatePost: jest.fn(),
     ...overrides,
   };
 
@@ -108,20 +107,25 @@ describe('ProfileScreen', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the empty state with a create CTA for the owner', async () => {
-    const { props, view } = await renderProfile({ posts: [] });
+  it('shows the empty owner state with a hint to use the + FAB and no create button', async () => {
+    const { view } = await renderProfile({ posts: [] });
 
     expect(view.getByText('Пока нет объявлений')).toBeTruthy();
-
-    await fireEvent.press(view.getByLabelText('Создать объявление'));
-
-    expect(props.onCreatePost).toHaveBeenCalledTimes(1);
+    expect(
+      view.getByText(
+        'Здесь появятся ваши объявления — пропавшие и найденные животные. Нажмите «+» внизу, чтобы создать объявление.',
+      ),
+    ).toBeTruthy();
+    expect(view.queryByText('Создать объявление')).toBeNull();
+    expect(view.queryByLabelText('Создать объявление')).toBeNull();
   });
 
-  it('hides the create CTA on an empty public profile', async () => {
+  it('shows the empty public profile without the owner hint', async () => {
     const { view } = await renderProfile({ posts: [], isOwner: false });
 
     expect(view.getByText('У автора пока нет объявлений')).toBeTruthy();
+    expect(view.getByText('Здесь появятся объявления автора.')).toBeTruthy();
+    expect(view.queryByText(/Нажмите «\+»/)).toBeNull();
     expect(view.queryByText('Создать объявление')).toBeNull();
   });
 });

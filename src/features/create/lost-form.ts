@@ -1,9 +1,27 @@
 import type { PostSex, Species } from '@/features/posts/sample-posts';
-import { getBreedById } from '@/features/posts/reference';
-import { formatPhoneInput } from '@/features/create/phone';
-import { formatTelegramInput } from '@/features/create/telegram';
+import {
+  addPhotosToList,
+  DEMO_CONTACTS,
+  formatContactField,
+  MAX_COLORS,
+  MAX_DESCRIPTION,
+  MAX_MARKS,
+  MAX_MICROCHIP,
+  MAX_PHOTOS,
+  removePhotoFromList,
+  reorderPhotoList,
+  resetIncompatibleBreed,
+  toggleColorId,
+  updatePhotoInList,
+} from '@/features/create/form-model';
+import type {
+  CreateFormContacts,
+  CreateFormLocation,
+  CreateFormPhoto,
+} from '@/features/create/form-model';
 
 export { MAX_TELEGRAM_LENGTH, MIN_TELEGRAM_LENGTH } from '@/features/create/telegram';
+export { MAX_COLORS, MAX_DESCRIPTION, MAX_MARKS, MAX_MICROCHIP, MAX_PHOTOS, toggleColorId };
 
 export type LostWizardStep =
   'species' | 'photos' | 'map' | 'petName' | 'required' | 'optional' | 'contacts';
@@ -20,23 +38,9 @@ export const LOST_WIZARD_STEPS: readonly LostWizardStep[] = [
 
 export const LOST_WIZARD_STEP_COUNT = 7;
 
-export type LostFormPhoto = {
-  id: string;
-  uri: string;
-  originalUri: string;
-  cropRatio: 'original' | '4:5' | '5:4';
-};
-
-export type LostFormLocation = {
-  lng: number;
-  lat: number;
-};
-
-export type LostFormContacts = {
-  phone: string;
-  whatsapp: string;
-  telegram: string;
-};
+export type LostFormPhoto = CreateFormPhoto;
+export type LostFormLocation = CreateFormLocation;
+export type LostFormContacts = CreateFormContacts;
 
 export type LostFormState = {
   species: Species | null;
@@ -54,19 +58,10 @@ export type LostFormState = {
   contacts: LostFormContacts;
 };
 
-export const MAX_PHOTOS = 5;
 export const MAX_PET_NAME = 40;
-export const MAX_MARKS = 500;
-export const MAX_DESCRIPTION = 2000;
-export const MAX_MICROCHIP = 40;
 export const MAX_REWARD_DIGITS = 9;
-export const MAX_COLORS = 3;
 
-export const LOST_DEMO_CONTACTS = {
-  phone: '+7 (777) 123-45-67',
-  whatsapp: '+7 (777) 123-45-67',
-  telegram: '@aigul_k',
-} as const;
+export const LOST_DEMO_CONTACTS = DEMO_CONTACTS;
 
 export type LostFormAction =
   | { type: 'setSpecies'; species: Species }
@@ -123,71 +118,32 @@ export function formatRewardValue(value: string): string {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 }
 
-export function toggleColorId(colorIds: number[], id: number): number[] {
-  if (colorIds.includes(id)) {
-    return colorIds.filter((colorId) => colorId !== id);
-  }
-  if (colorIds.length >= MAX_COLORS) {
-    return colorIds;
-  }
-  return [...colorIds, id];
-}
-
 export function lostFormReducer(state: LostFormState, action: LostFormAction): LostFormState {
   switch (action.type) {
     case 'setSpecies': {
       if (state.species === action.species) return state;
-      const breedId =
-        state.breedId !== null && getBreedById(state.breedId)?.species === action.species
-          ? state.breedId
-          : null;
+      const breedId = resetIncompatibleBreed(state.breedId, action.species);
       return { ...state, species: action.species, breedId };
     }
     case 'addPhotos':
       return {
         ...state,
-        photos: [...state.photos, ...action.photos].slice(0, MAX_PHOTOS),
+        photos: addPhotosToList(state.photos, action.photos),
       };
     case 'removePhoto':
       return {
         ...state,
-        photos: state.photos.filter((photo) => photo.id !== action.id),
+        photos: removePhotoFromList(state.photos, action.id),
       };
     case 'reorderPhotos': {
-      const { from, to } = action;
-      if (
-        !Number.isInteger(from) ||
-        !Number.isInteger(to) ||
-        from === to ||
-        from < 0 ||
-        from >= state.photos.length ||
-        to < 0 ||
-        to >= state.photos.length
-      ) {
-        return state;
-      }
-      const photos = [...state.photos];
-      const [moved] = photos.splice(from, 1);
-      if (!moved) return state;
-      photos.splice(to, 0, moved);
-      return { ...state, photos };
+      const photos = reorderPhotoList(state.photos, action.from, action.to);
+      return photos === state.photos ? state : { ...state, photos };
     }
-    case 'updatePhoto': {
-      const { id, uri, originalUri, cropRatio } = action;
+    case 'updatePhoto':
       return {
         ...state,
-        photos: state.photos.map((photo) =>
-          photo.id === id
-            ? {
-                ...photo,
-                uri: uri ?? photo.uri,
-                originalUri: originalUri ?? photo.originalUri,
-                cropRatio: cropRatio ?? photo.cropRatio,
-              }
-            : photo,
-        ),
+        photos: updatePhotoInList(state.photos, action.id, action),
       };
-    }
     case 'setLocation':
       return { ...state, location: action.location };
     case 'setPetName':
@@ -213,19 +169,13 @@ export function lostFormReducer(state: LostFormState, action: LostFormAction): L
       };
     case 'setContact': {
       const previous = state.contacts[action.field];
-      let value =
-        action.field === 'telegram'
-          ? formatTelegramInput(action.value)
-          : formatPhoneInput(action.value);
-      if (action.field !== 'telegram' && previous === '+7' && action.value.trim() === '+') {
-        value = '';
-      }
+      const value = formatContactField(action.field, action.value, previous);
       return {
         ...state,
         contacts: { ...state.contacts, [action.field]: value },
       };
     }
     case 'fillContactsFromProfile':
-      return { ...state, contacts: { ...LOST_DEMO_CONTACTS } };
+      return { ...state, contacts: { ...DEMO_CONTACTS } };
   }
 }

@@ -3,16 +3,17 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, palette, radii } from '@/theme/tokens';
 
-const SEGMENTS = [0, 1, 2, 3, 4, 5, 6];
-
 type WizardHeaderProps = {
+  title: string;
+  stepCount: number;
   stepIndex: number;
   onBack: () => void;
   onClose: () => void;
 };
 
-export function WizardHeader({ stepIndex, onBack, onClose }: WizardHeaderProps) {
+export function WizardHeader({ title, stepCount, stepIndex, onBack, onClose }: WizardHeaderProps) {
   const isFirst = stepIndex === 0;
+  const segments = Array.from({ length: stepCount }, (_, index) => index);
 
   return (
     <View style={styles.root} testID="wizard-header">
@@ -60,7 +61,7 @@ export function WizardHeader({ stepIndex, onBack, onClose }: WizardHeaderProps) 
           style={styles.title}
           testID="wizard-header-title"
         >
-          Потерялся питомец
+          {title}
         </Text>
 
         {isFirst ? (
@@ -92,7 +93,7 @@ export function WizardHeader({ stepIndex, onBack, onClose }: WizardHeaderProps) 
           style={styles.progress}
           testID="wizard-progress"
         >
-          {SEGMENTS.map((segment) => {
+          {segments.map((segment) => {
             const active = segment <= stepIndex;
 
             return (
@@ -105,7 +106,7 @@ export function WizardHeader({ stepIndex, onBack, onClose }: WizardHeaderProps) 
           })}
         </View>
         <Text maxFontSizeMultiplier={1.3} style={styles.count} testID="wizard-progress-count">
-          {`${stepIndex + 1} / 7`}
+          {`${stepIndex + 1} / ${stepCount}`}
         </Text>
       </View>
     </View>

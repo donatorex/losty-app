@@ -21,6 +21,34 @@ export function formatEventTime(iso: string): string {
   return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
 
+const MONTHS_GEN = [
+  'января',
+  'февраля',
+  'марта',
+  'апреля',
+  'мая',
+  'июня',
+  'июля',
+  'августа',
+  'сентября',
+  'октября',
+  'ноября',
+  'декабря',
+];
+
+export function formatHumanEventDate(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso);
+  if (!isValidDate(date)) return '';
+  const todayKey = localDateValue(now);
+  const key = localDateValue(date);
+  const monthName = MONTHS_GEN[date.getMonth()] ?? '';
+  if (key === todayKey) return `Сегодня, ${date.getDate()} ${monthName}`;
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (key === localDateValue(yesterday)) return `Вчера, ${date.getDate()} ${monthName}`;
+  const year = date.getFullYear() === now.getFullYear() ? '' : ` ${date.getFullYear()}`;
+  return `${date.getDate()} ${monthName}${year}`;
+}
+
 export function localDateValue(date: Date): string {
   if (!isValidDate(date)) return '';
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;

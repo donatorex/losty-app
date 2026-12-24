@@ -26,7 +26,9 @@ async function renderScreen(
         footerAboveKeyboard={options.footerAboveKeyboard}
         footerLabel="Далее"
         scrollRef={scrollRef}
+        stepCount={7}
         stepIndex={1}
+        title="Потерялся питомец"
       >
         <></>
       </WizardScreen>

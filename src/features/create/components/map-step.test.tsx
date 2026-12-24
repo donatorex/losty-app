@@ -25,19 +25,32 @@ function makeViewState(center: [number, number]): ViewState {
 }
 
 type RenderStepOptions = {
+  kind?: 'lost' | 'found';
+  title?: string;
+  subtitle?: string;
   species?: Species | null;
   location?: LostFormLocation | null;
   onConfirm?: (location: LostFormLocation) => void;
 };
 
 async function renderStep({
+  kind,
+  title,
+  subtitle,
   species = 'cat',
   location = null,
   onConfirm = jest.fn(),
 }: RenderStepOptions = {}) {
   await render(
     <SafeAreaTestProvider>
-      <MapStep location={location} onConfirm={onConfirm} species={species} />
+      <MapStep
+        kind={kind}
+        location={location}
+        onConfirm={onConfirm}
+        species={species}
+        subtitle={subtitle}
+        title={title}
+      />
     </SafeAreaTestProvider>,
   );
 
@@ -193,5 +206,22 @@ describe('MapStep', () => {
 
     expect(pinSource('cat')).toBe(PIN_IMAGES['pin-lost-cat']);
     expect(screen.queryByTestId('map-step-pin-dog', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('renders the found copy and purple found pin', async () => {
+    await renderStep({
+      kind: 'found',
+      title: 'Где вы его видели?',
+      subtitle: 'Подвиньте карту и поставьте точку там, где вы видели животное в последний раз.',
+      species: 'cat',
+    });
+
+    expect(screen.getByText('Где вы его видели?')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Подвиньте карту и поставьте точку там, где вы видели животное в последний раз.',
+      ),
+    ).toBeTruthy();
+    expect(pinSource('cat')).toBe(PIN_IMAGES['pin-found-cat']);
   });
 });

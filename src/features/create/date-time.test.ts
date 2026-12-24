@@ -4,6 +4,7 @@ import {
   combineLocalDateTime,
   formatEventDate,
   formatEventTime,
+  formatHumanEventDate,
   isFutureDate,
   isFutureDateTime,
   localDateValue,
@@ -40,6 +41,33 @@ describe('formatEventDate / formatEventTime', () => {
 
     expect(formatEventDate(iso)).toBe('22.12.2026');
     expect(formatEventTime(iso)).toBe('00:05');
+  });
+});
+
+describe('formatHumanEventDate', () => {
+  const now = new Date(2026, 11, 22, 12, 0, 0, 0);
+
+  it('formats today and yesterday in human Russian', () => {
+    expect(formatHumanEventDate(new Date(2026, 11, 22, 9, 0, 0, 0).toISOString(), now)).toBe(
+      'Сегодня, 22 декабря',
+    );
+    expect(formatHumanEventDate(new Date(2026, 11, 21, 9, 0, 0, 0).toISOString(), now)).toBe(
+      'Вчера, 21 декабря',
+    );
+  });
+
+  it('formats earlier dates in the same and previous year', () => {
+    expect(formatHumanEventDate(new Date(2026, 11, 20, 9, 0, 0, 0).toISOString(), now)).toBe(
+      '20 декабря',
+    );
+    expect(formatHumanEventDate(new Date(2025, 0, 5, 9, 0, 0, 0).toISOString(), now)).toBe(
+      '5 января 2025',
+    );
+  });
+
+  it('returns an empty string for an invalid date', () => {
+    expect(formatHumanEventDate('', now)).toBe('');
+    expect(formatHumanEventDate('not-a-date', now)).toBe('');
   });
 });
 

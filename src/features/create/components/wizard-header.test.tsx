@@ -6,10 +6,21 @@ import { colors, palette } from '@/theme/tokens';
 
 import { WizardHeader } from './wizard-header';
 
-async function renderHeader(stepIndex: number) {
+async function renderHeader(
+  stepIndex: number,
+  options: { title?: string; stepCount?: number } = {},
+) {
   const onBack = jest.fn();
   const onClose = jest.fn();
-  await render(<WizardHeader onBack={onBack} onClose={onClose} stepIndex={stepIndex} />);
+  await render(
+    <WizardHeader
+      onBack={onBack}
+      onClose={onClose}
+      stepCount={options.stepCount ?? 7}
+      stepIndex={stepIndex}
+      title={options.title ?? 'Потерялся питомец'}
+    />,
+  );
 
   return { onBack, onClose };
 }
@@ -81,6 +92,26 @@ describe('WizardHeader', () => {
     expect(screen.getByText('7 / 7')).toBeTruthy();
     for (let index = 0; index <= 6; index += 1) {
       expect(segmentColor(index)).toBe(colors.brand);
+    }
+  });
+
+  it('supports a custom title and six-step progress for found', async () => {
+    await renderHeader(2, { title: 'Нашёл питомца', stepCount: 6 });
+
+    expect(screen.getByText('Нашёл питомца')).toBeTruthy();
+    expect(screen.getByText('3 / 6')).toBeTruthy();
+    expect(
+      screen.getByTestId('wizard-progress-segment-5', { includeHiddenElements: true }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByTestId('wizard-progress-segment-6', { includeHiddenElements: true }),
+    ).toBeNull();
+
+    for (let index = 0; index <= 2; index += 1) {
+      expect(segmentColor(index)).toBe(colors.brand);
+    }
+    for (let index = 3; index <= 5; index += 1) {
+      expect(segmentColor(index)).toBe(palette.paper['200']);
     }
   });
 });

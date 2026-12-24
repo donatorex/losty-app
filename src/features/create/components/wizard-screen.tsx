@@ -41,6 +41,8 @@ export function WizardStepIntro({ title, subtitle }: WizardStepIntroProps) {
 }
 
 type WizardScreenProps = {
+  title: string;
+  stepCount: number;
   stepIndex: number;
   onBack: () => void;
   onClose: () => void;
@@ -55,6 +57,8 @@ type WizardScreenProps = {
 };
 
 export function WizardScreen({
+  title,
+  stepCount,
   stepIndex,
   onBack,
   onClose,
@@ -74,7 +78,13 @@ export function WizardScreen({
   if (bare) {
     return (
       <View style={[styles.root, { paddingTop: insets.top }]}>
-        <WizardHeader onBack={onBack} onClose={onClose} stepIndex={stepIndex} />
+        <WizardHeader
+          onBack={onBack}
+          onClose={onClose}
+          stepCount={stepCount}
+          stepIndex={stepIndex}
+          title={title}
+        />
         <View style={styles.bareContent}>{children}</View>
       </View>
     );
@@ -82,7 +92,13 @@ export function WizardScreen({
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <WizardHeader onBack={onBack} onClose={onClose} stepIndex={stepIndex} />
+      <WizardHeader
+        onBack={onBack}
+        onClose={onClose}
+        stepCount={stepCount}
+        stepIndex={stepIndex}
+        title={title}
+      />
       <View style={styles.body}>
         {centerContent ? (
           <Pressable

@@ -21,7 +21,6 @@ export type ProfileScreenProps = {
   bottomInset?: number;
   onOpenPost: (post: PostSummary) => void;
   onOpenSettings?: () => void;
-  onCreatePost?: () => void;
   onBack?: () => void;
 };
 
@@ -46,7 +45,6 @@ export function ProfileScreen({
   bottomInset = 0,
   onOpenPost,
   onOpenSettings,
-  onCreatePost,
   onBack,
 }: ProfileScreenProps) {
   const [sheetPost, setSheetPost] = useState<PostSummary | null>(null);
@@ -89,9 +87,7 @@ export function ProfileScreen({
         data={posts}
         ItemSeparatorComponent={Separator}
         keyExtractor={(post) => post.id}
-        ListEmptyComponent={
-          <ProfileEmpty isOwner={isOwner} onCreate={isOwner ? onCreatePost : undefined} />
-        }
+        ListEmptyComponent={<ProfileEmpty isOwner={isOwner} />}
         ListHeaderComponent={
           <>
             <ProfileHeader

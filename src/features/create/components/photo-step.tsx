@@ -5,8 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
 
-import { MAX_PHOTOS } from '@/features/create/lost-form';
-import type { LostFormPhoto } from '@/features/create/lost-form';
+import { MAX_PHOTOS } from '@/features/create/form-model';
+import type { CreateFormPhoto } from '@/features/create/form-model';
 import { PhotoViewerContent } from '@/features/posts/components/photo-viewer';
 import { colors, palette, radii } from '@/theme/tokens';
 
@@ -33,7 +33,7 @@ type MediaState = {
 
 let photoSequence = 0;
 
-function createPhoto(asset: ImagePicker.ImagePickerAsset): LostFormPhoto {
+function createPhoto(asset: ImagePicker.ImagePickerAsset): CreateFormPhoto {
   photoSequence += 1;
 
   return {
@@ -54,14 +54,14 @@ function isImageAsset(asset: ImagePicker.ImagePickerAsset): boolean {
 export type PhotoUpdatePatch = {
   uri?: string;
   originalUri?: string;
-  cropRatio?: LostFormPhoto['cropRatio'];
+  cropRatio?: CreateFormPhoto['cropRatio'];
 };
 
 export type PhotoStepProps = {
-  photos: LostFormPhoto[];
+  photos: CreateFormPhoto[];
   error?: string;
   highlighted?: boolean;
-  onAddPhotos: (photos: LostFormPhoto[]) => void;
+  onAddPhotos: (photos: CreateFormPhoto[]) => void;
   onRemovePhoto: (id: string) => void;
   onUpdatePhoto: (id: string, patch: PhotoUpdatePatch) => void;
   onReorderPhotos: (from: number, to: number) => void;

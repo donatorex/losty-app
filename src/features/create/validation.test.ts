@@ -149,23 +149,29 @@ describe('validateContacts', () => {
   });
 
   it('rejects a Telegram username outside 2–40 characters excluding @', () => {
-    expect(validateContacts({ ...valid, telegram: '@' })).toEqual({
+    const lengthError = {
       field: 'contacts',
       message: 'Проверьте Telegram: нужно от 2 до 40 символов',
-    });
-    expect(validateContacts({ ...valid, telegram: '@a' })).toEqual({
-      field: 'contacts',
-      message: 'Проверьте Telegram: нужно от 2 до 40 символов',
-    });
-    expect(validateContacts({ ...valid, telegram: `@${'a'.repeat(41)}` })).toEqual({
-      field: 'contacts',
-      message: 'Проверьте Telegram: нужно от 2 до 40 символов',
-    });
+    };
+
+    expect(validateContacts({ ...valid, telegram: '@' })).toEqual(lengthError);
+    expect(validateContacts({ ...valid, telegram: '@a' })).toEqual(lengthError);
+    expect(validateContacts({ ...valid, telegram: `@${'a'.repeat(41)}` })).toEqual(lengthError);
+  });
+
+  it('rejects a Telegram username with non-English characters', () => {
+    for (const telegram of ['@айгуль', '@aigul_к', '@aigul-k', '@aigul😺']) {
+      expect(validateContacts({ ...valid, telegram })).toEqual({
+        field: 'contacts',
+        message: 'Некорректный username Telegram',
+      });
+    }
   });
 
   it('accepts the Telegram length boundaries', () => {
     expect(validateContacts({ ...valid, telegram: '@ab' })).toBeNull();
     expect(validateContacts({ ...valid, telegram: `@${'a'.repeat(40)}` })).toBeNull();
+    expect(validateContacts({ ...valid, telegram: '@aigul_2026' })).toBeNull();
   });
 
   it('prioritizes phone, then WhatsApp, then Telegram', () => {

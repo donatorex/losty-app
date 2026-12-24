@@ -1,23 +1,23 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import type { LostFormContacts } from '@/features/create/lost-form';
+import type { CreateFormContacts } from '@/features/create/form-model';
 import { colors, palette } from '@/theme/tokens';
 
 import { FieldError } from './field-error';
 import { WizardStepIntro } from './wizard-screen';
 
 export type ContactsStepProps = {
-  contacts: LostFormContacts;
+  contacts: CreateFormContacts;
   error?: string;
   highlighted?: boolean;
-  onChangeContact: (field: keyof LostFormContacts, value: string) => void;
+  onChangeContact: (field: keyof CreateFormContacts, value: string) => void;
   onFillFromProfile: () => void;
   onFieldLayout?: (field: 'contacts', y: number) => void;
 };
 
 const CONTACT_FIELDS: readonly {
-  field: keyof LostFormContacts;
+  field: keyof CreateFormContacts;
   label: string;
   placeholder: string;
   type: 'phone' | 'telegram';
@@ -35,7 +35,7 @@ export function ContactsStep({
   onFillFromProfile,
   onFieldLayout,
 }: ContactsStepProps) {
-  const [focusedField, setFocusedField] = useState<keyof LostFormContacts | null>(null);
+  const [focusedField, setFocusedField] = useState<keyof CreateFormContacts | null>(null);
 
   return (
     <View

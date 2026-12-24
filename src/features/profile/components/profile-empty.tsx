@@ -1,14 +1,13 @@
 import { SymbolView } from 'expo-symbols';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { colors, palette, typography } from '@/theme/tokens';
 
 type ProfileEmptyProps = {
   isOwner: boolean;
-  onCreate?: () => void;
 };
 
-export function ProfileEmpty({ isOwner, onCreate }: ProfileEmptyProps) {
+export function ProfileEmpty({ isOwner }: ProfileEmptyProps) {
   return (
     <View style={styles.root}>
       <View style={styles.icon}>
@@ -25,21 +24,9 @@ export function ProfileEmpty({ isOwner, onCreate }: ProfileEmptyProps) {
       </Text>
       <Text maxFontSizeMultiplier={1.4} style={styles.text}>
         {isOwner
-          ? 'Здесь появятся ваши объявления — пропавшие и найденные животные.'
+          ? 'Здесь появятся ваши объявления — пропавшие и найденные животные. Нажмите «+» внизу, чтобы создать объявление.'
           : 'Здесь появятся объявления автора.'}
       </Text>
-      {isOwner && onCreate ? (
-        <Pressable
-          accessibilityLabel="Создать объявление"
-          accessibilityRole="button"
-          onPress={onCreate}
-          style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
-        >
-          <Text maxFontSizeMultiplier={1.3} style={styles.ctaText}>
-            Создать объявление
-          </Text>
-        </Pressable>
-      ) : null}
     </View>
   );
 }
@@ -71,22 +58,5 @@ const styles = StyleSheet.create({
     marginTop: 6,
     color: colors.textMuted,
     textAlign: 'center',
-  },
-  cta: {
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 18,
-    paddingHorizontal: 18,
-    borderRadius: 14,
-    backgroundColor: colors.brand,
-  },
-  ctaPressed: {
-    backgroundColor: colors.brandPressed,
-  },
-  ctaText: {
-    ...typography.footnote,
-    color: colors.text,
-    fontWeight: '800',
   },
 });

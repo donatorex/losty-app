@@ -18,7 +18,7 @@ import {
   MIN_CROP_ZOOM,
 } from '@/features/create/crop-geometry';
 import type { CropRatio, CropSize } from '@/features/create/crop-geometry';
-import type { LostFormPhoto } from '@/features/create/lost-form';
+import type { CreateFormPhoto } from '@/features/create/form-model';
 import { colors, palette, radii } from '@/theme/tokens';
 
 const MASK_COLOR = 'rgba(8,7,6,0.66)';
@@ -32,7 +32,7 @@ export type CropEditorPatch = {
 };
 
 export type CropEditorContentProps = {
-  photo: LostFormPhoto;
+  photo: CreateFormPhoto;
   onCancel: () => void;
   onApply: (patch: CropEditorPatch) => void;
   cancelRef?: RefObject<(() => void) | null>;
@@ -40,7 +40,7 @@ export type CropEditorContentProps = {
 
 export type CropEditorProps = {
   visible: boolean;
-  photo: LostFormPhoto;
+  photo: CreateFormPhoto;
   onCancel: () => void;
   onApply: (patch: CropEditorPatch) => void;
 };
@@ -63,11 +63,11 @@ type EditorState = {
   applyError: string | null;
 };
 
-function normalizeCropRatio(ratio: LostFormPhoto['cropRatio']): CropRatio {
+function normalizeCropRatio(ratio: CreateFormPhoto['cropRatio']): CropRatio {
   return ratio === '4:5' || ratio === '5:4' ? ratio : 'original';
 }
 
-function createEditorState(ratio: LostFormPhoto['cropRatio']): EditorState {
+function createEditorState(ratio: CreateFormPhoto['cropRatio']): EditorState {
   return {
     ratio: normalizeCropRatio(ratio),
     zoom: 1,

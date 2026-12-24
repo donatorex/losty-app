@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback } from 'react';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
-import type { KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 
 import type { Species } from '@/features/posts/sample-posts';
 import {
   createInitialLostForm,
   LOST_WIZARD_STEPS,
+  LOST_WIZARD_STEP_COUNT,
   lostFormReducer,
 } from '@/features/create/lost-form';
 import type {
+  LostFormAction,
   LostFormContacts,
   LostFormLocation,
   LostFormPhoto,
@@ -18,7 +18,7 @@ import type {
   LostWizardStep,
 } from '@/features/create/lost-form';
 import { validateStep } from '@/features/create/validation';
-import type { LostFieldError, LostFieldErrorField } from '@/features/create/validation';
+import { PUBLISH_DURATION_MS, useWizardController } from '@/features/create/use-wizard-controller';
 
 import { ContactsStep } from './components/contacts-step';
 import { MapStep } from './components/map-step';
@@ -27,13 +27,11 @@ import { PetNameStep } from './components/pet-name-step';
 import { PhotoStep } from './components/photo-step';
 import type { PhotoUpdatePatch } from './components/photo-step';
 import { PublishStatusScreen } from './components/publish-status-screen';
-import type { PublishStatus } from './components/publish-status-screen';
 import { RequiredStep } from './components/required-step';
 import { SpeciesStep } from './components/species-step';
 import { WizardScreen } from './components/wizard-screen';
 
-const HIGHLIGHT_DURATION_MS = 1300;
-export const PUBLISH_DURATION_MS = 1400;
+export { PUBLISH_DURATION_MS };
 
 export type LostWizardProps = {
   onClose: () => void;
@@ -52,122 +50,40 @@ export function LostWizard({
   onGoToProfile,
   publishDurationMs = PUBLISH_DURATION_MS,
 }: LostWizardProps) {
-  const [state, dispatch] = useReducer(
-    lostFormReducer,
-    undefined,
-    () => initialState ?? createInitialLostForm(),
-  );
-  const [stepIndex, setStepIndex] = useState(() => {
-    if (!initialStep) return 0;
-    const index = LOST_WIZARD_STEPS.indexOf(initialStep);
-    return index >= 0 ? index : 0;
+  const {
+    state,
+    dispatch,
+    currentStep,
+    stepIndex,
+    error,
+    highlightedField,
+    publishStatus,
+    scrollRef,
+    clearFeedback,
+    handleFieldLayout,
+    handleNext,
+    handleBack,
+    handleClose,
+    goToStep,
+    advanceStep,
+  } = useWizardController<LostFormState, LostFormAction, LostWizardStep>({
+    steps: LOST_WIZARD_STEPS,
+    reducer: lostFormReducer,
+    initialState: initialState ?? createInitialLostForm(),
+    initialStep,
+    validateStep,
+    publishStep: 'contacts',
+    publishDurationMs,
+    onClose,
   });
-  const [error, setError] = useState<LostFieldError | null>(null);
-  const [highlightedField, setHighlightedField] = useState<LostFieldErrorField | null>(null);
-  const [publishStatus, setPublishStatus] = useState<PublishStatus | null>(null);
-
-  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
-  const fieldOffsets = useRef<Partial<Record<LostFieldErrorField, number>>>({});
-  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isPublishingRef = useRef(false);
-  const publishTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const reducedMotion = useReducedMotion();
-
-  const currentStep = LOST_WIZARD_STEPS[stepIndex] ?? 'species';
-
-  const clearHighlightTimer = useCallback(() => {
-    if (highlightTimerRef.current) {
-      clearTimeout(highlightTimerRef.current);
-      highlightTimerRef.current = null;
-    }
-  }, []);
-
-  useEffect(() => clearHighlightTimer, [clearHighlightTimer]);
-
-  useEffect(
-    () => () => {
-      if (publishTimerRef.current) {
-        clearTimeout(publishTimerRef.current);
-        publishTimerRef.current = null;
-      }
-    },
-    [],
-  );
-
-  const scrollToY = useCallback((y: number, animated: boolean) => {
-    const node = scrollRef.current;
-    if (node && typeof node.scrollTo === 'function') {
-      node.scrollTo({ y, animated });
-    }
-  }, []);
-
-  useEffect(() => {
-    scrollToY(0, false);
-  }, [scrollToY, stepIndex]);
-
-  const clearFeedback = useCallback(() => {
-    setError(null);
-    setHighlightedField(null);
-    clearHighlightTimer();
-  }, [clearHighlightTimer]);
-
-  const handleFieldLayout = useCallback((field: LostFieldErrorField, y: number) => {
-    fieldOffsets.current[field] = y;
-  }, []);
-
-  const showError = useCallback(
-    (nextError: LostFieldError) => {
-      setError(nextError);
-      setHighlightedField(nextError.field);
-      clearHighlightTimer();
-      highlightTimerRef.current = setTimeout(() => {
-        highlightTimerRef.current = null;
-        setHighlightedField(null);
-      }, HIGHLIGHT_DURATION_MS);
-      const y = fieldOffsets.current[nextError.field] ?? 0;
-      scrollToY(Math.max(0, y - 16), !reducedMotion);
-    },
-    [clearHighlightTimer, reducedMotion, scrollToY],
-  );
-
-  const handleNext = useCallback(() => {
-    if (currentStep === 'contacts' && isPublishingRef.current) return;
-    const nextError = validateStep(currentStep, state);
-    if (nextError) {
-      showError(nextError);
-      return;
-    }
-    clearFeedback();
-    if (currentStep === 'contacts') {
-      isPublishingRef.current = true;
-      setPublishStatus('publishing');
-      publishTimerRef.current = setTimeout(() => {
-        publishTimerRef.current = null;
-        setPublishStatus('success');
-      }, publishDurationMs);
-      return;
-    }
-    if (stepIndex >= LOST_WIZARD_STEPS.length - 1) return;
-    setStepIndex(stepIndex + 1);
-  }, [clearFeedback, currentStep, publishDurationMs, showError, state, stepIndex]);
-
-  const handleBack = useCallback(() => {
-    clearFeedback();
-    if (stepIndex > 0) setStepIndex(stepIndex - 1);
-  }, [clearFeedback, stepIndex]);
-
-  const handleClose = useCallback(() => {
-    clearFeedback();
-    onClose();
-  }, [clearFeedback, onClose]);
 
   const handleSpeciesSelect = useCallback(
     (species: Species) => {
       dispatch({ type: 'setSpecies', species });
       clearFeedback();
-      setStepIndex(1);
+      goToStep(1);
     },
-    [clearFeedback],
+    [clearFeedback, dispatch, goToStep],
   );
 
   const handleAddPhotos = useCallback(
@@ -175,7 +91,7 @@ export function LostWizard({
       dispatch({ type: 'addPhotos', photos });
       clearFeedback();
     },
-    [clearFeedback],
+    [clearFeedback, dispatch],
   );
 
   const handleRemovePhoto = useCallback(
@@ -183,7 +99,7 @@ export function LostWizard({
       dispatch({ type: 'removePhoto', id });
       clearFeedback();
     },
-    [clearFeedback],
+    [clearFeedback, dispatch],
   );
 
   const handleReorderPhotos = useCallback(
@@ -191,7 +107,7 @@ export function LostWizard({
       dispatch({ type: 'reorderPhotos', from, to });
       clearFeedback();
     },
-    [clearFeedback],
+    [clearFeedback, dispatch],
   );
 
   const handleUpdatePhoto = useCallback(
@@ -199,7 +115,7 @@ export function LostWizard({
       dispatch({ type: 'updatePhoto', id, ...patch });
       clearFeedback();
     },
-    [clearFeedback],
+    [clearFeedback, dispatch],
   );
 
   const handlePetNameChange = useCallback(
@@ -207,7 +123,7 @@ export function LostWizard({
       dispatch({ type: 'setPetName', value });
       clearFeedback();
     },
-    [clearFeedback],
+    [clearFeedback, dispatch],
   );
 
   const handleMarksChange = useCallback(
@@ -215,7 +131,7 @@ export function LostWizard({
       dispatch({ type: 'setMarks', value });
       clearFeedback();
     },
-    [clearFeedback],
+    [clearFeedback, dispatch],
   );
 
   const handleDescriptionChange = useCallback(
@@ -223,7 +139,7 @@ export function LostWizard({
       dispatch({ type: 'setDescription', value });
       clearFeedback();
     },
-    [clearFeedback],
+    [clearFeedback, dispatch],
   );
 
   const handleMicrochipChange = useCallback(
@@ -231,7 +147,7 @@ export function LostWizard({
       dispatch({ type: 'setMicrochip', value });
       clearFeedback();
     },
-    [clearFeedback],
+    [clearFeedback, dispatch],
   );
 
   const handleRewardChange = useCallback(
@@ -239,7 +155,7 @@ export function LostWizard({
       dispatch({ type: 'setReward', value });
       clearFeedback();
     },
-    [clearFeedback],
+    [clearFeedback, dispatch],
   );
 
   const handleBreedChange = useCallback(
@@ -247,7 +163,7 @@ export function LostWizard({
       dispatch({ type: 'setBreedId', breedId });
       clearFeedback();
     },
-    [clearFeedback],
+    [clearFeedback, dispatch],
   );
 
   const handleSexChange = useCallback(
@@ -255,7 +171,7 @@ export function LostWizard({
       dispatch({ type: 'setSex', sex });
       clearFeedback();
     },
-    [clearFeedback],
+    [clearFeedback, dispatch],
   );
 
   const handleColorToggle = useCallback(
@@ -263,7 +179,7 @@ export function LostWizard({
       dispatch({ type: 'toggleColor', colorId });
       clearFeedback();
     },
-    [clearFeedback],
+    [clearFeedback, dispatch],
   );
 
   const handleEventAtChange = useCallback(
@@ -271,16 +187,16 @@ export function LostWizard({
       dispatch({ type: 'setEventAt', eventAt });
       clearFeedback();
     },
-    [clearFeedback],
+    [clearFeedback, dispatch],
   );
 
   const handleMapConfirm = useCallback(
     (location: LostFormLocation) => {
       dispatch({ type: 'setLocation', location });
       clearFeedback();
-      setStepIndex((index) => Math.min(index + 1, LOST_WIZARD_STEPS.length - 1));
+      advanceStep();
     },
-    [clearFeedback],
+    [advanceStep, clearFeedback, dispatch],
   );
 
   const handleContactChange = useCallback(
@@ -288,13 +204,13 @@ export function LostWizard({
       dispatch({ type: 'setContact', field, value });
       clearFeedback();
     },
-    [clearFeedback],
+    [clearFeedback, dispatch],
   );
 
   const handleFillFromProfile = useCallback(() => {
     dispatch({ type: 'fillContactsFromProfile' });
     clearFeedback();
-  }, [clearFeedback]);
+  }, [clearFeedback, dispatch]);
 
   const handleGoToMap = useCallback(() => {
     onGoToMap?.();
@@ -412,7 +328,9 @@ export function LostWizard({
         onClose={handleClose}
         onFooterPress={handleNext}
         scrollRef={scrollRef}
+        stepCount={LOST_WIZARD_STEP_COUNT}
         stepIndex={stepIndex}
+        title="Потерялся питомец"
       >
         {stepContent}
       </WizardScreen>

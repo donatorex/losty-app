@@ -6,6 +6,7 @@ import { BreedPicker } from './breed-picker';
 type PickerOverrides = {
   selectedBreedId?: number | null;
   showAnyOption?: boolean;
+  noneOptionLabel?: string;
   backAccessibilityLabel?: string;
 };
 
@@ -17,6 +18,7 @@ async function renderPicker(overrides: PickerOverrides = {}) {
     <BreedPicker
       backAccessibilityLabel={overrides.backAccessibilityLabel}
       onBack={onBack}
+      noneOptionLabel={overrides.noneOptionLabel}
       onSelect={onSelect}
       selectedBreedId={overrides.selectedBreedId ?? null}
       showAnyOption={overrides.showAnyOption}
@@ -58,5 +60,27 @@ describe('BreedPicker', () => {
     await fireEvent.press(screen.getByLabelText('Назад'));
 
     expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a custom none option above popular breeds and selects null', async () => {
+    const { onSelect } = await renderPicker({
+      showAnyOption: false,
+      noneOptionLabel: 'Не указывать',
+      selectedBreedId: null,
+    });
+
+    expect(screen.getByLabelText('Не указывать')).toBeTruthy();
+    expect(screen.getByLabelText('Не указывать').props.accessibilityState).toEqual({
+      selected: true,
+    });
+
+    await fireEvent.press(screen.getByLabelText('Не указывать'));
+
+    expect(onSelect).toHaveBeenCalledWith(null);
+
+    await fireEvent.changeText(screen.getByLabelText('Поиск породы'), 'мейн');
+
+    expect(screen.queryByLabelText('Не указывать')).toBeNull();
+    expect(screen.getByLabelText('Мейн-кун')).toBeTruthy();
   });
 });

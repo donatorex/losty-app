@@ -24,6 +24,7 @@ const EVENT_AT = new Date(2026, 11, 22, 14, 5, 0, 0).toISOString();
 
 type FieldProps = {
   eventAt?: string;
+  variant?: 'compact' | 'stacked';
   error?: string;
   highlighted?: boolean;
   onFieldLayout?: (field: 'time', y: number) => void;
@@ -43,6 +44,7 @@ async function renderField(overrides: FieldProps = {}) {
         now={overrides.now ?? NOW}
         onChange={onChange}
         onFieldLayout={overrides.onFieldLayout}
+        variant={overrides.variant}
       />
     </SafeAreaTestProvider>,
   );
@@ -55,6 +57,15 @@ describe('DateTimeField', () => {
     await renderField();
 
     expect(screen.getByText('22.12.2026')).toBeTruthy();
+    expect(screen.getByText('14:05')).toBeTruthy();
+    expect(screen.getByLabelText('Дата')).toBeTruthy();
+    expect(screen.getByLabelText('Время')).toBeTruthy();
+  });
+
+  it('renders the stacked variant with a human date label and time', async () => {
+    await renderField({ variant: 'stacked' });
+
+    expect(screen.getByText('Сегодня, 22 декабря')).toBeTruthy();
     expect(screen.getByText('14:05')).toBeTruthy();
     expect(screen.getByLabelText('Дата')).toBeTruthy();
     expect(screen.getByLabelText('Время')).toBeTruthy();

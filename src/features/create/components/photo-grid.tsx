@@ -12,7 +12,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import type { SharedValue } from 'react-native-reanimated';
 
-import type { LostFormPhoto } from '@/features/create/lost-form';
+import type { CreateFormPhoto } from '@/features/create/form-model';
 import {
   buildPhotoGridEntries,
   getPhotoGridIndexAtPoint,
@@ -40,7 +40,7 @@ export const PHOTO_GRID_Z = {
 } as const;
 
 type PhotoGridProps = {
-  photos: LostFormPhoto[];
+  photos: CreateFormPhoto[];
   canAdd: boolean;
   onAddPress: () => void;
   onPhotoPress: (index: number) => void;
@@ -61,7 +61,7 @@ type PendingDrop = {
 };
 
 type PhotoTileProps = {
-  photo: LostFormPhoto;
+  photo: CreateFormPhoto;
   index: number;
   tileSize: number;
   reducedMotion: boolean;
