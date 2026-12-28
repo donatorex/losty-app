@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { DEMO_ME, DEMO_MY_POSTS, formatMemberSince, getDemoPublicProfile } from './profile-data';
+import { SAMPLE_POSTS } from '@/features/posts/sample-posts';
+import { DEMO_ME, formatMemberSince, getDemoPublicProfile } from './profile-data';
 
 describe('profile-data', () => {
   it('formats the member date in Russian', () => {
@@ -12,23 +13,41 @@ describe('profile-data', () => {
     expect(formatMemberSince('не дата')).toBe('');
   });
 
-  it('returns five demo posts newest first', () => {
-    expect(DEMO_MY_POSTS.map((post) => post.id)).toEqual(['p9', 'p1', 'p6', 'p10', 'p5']);
-  });
+  it('uses Роман К. as the authorized demo user with an empty profile by default', () => {
+    expect(DEMO_ME).toMatchObject({
+      id: 'demo-me',
+      name: 'Роман К.',
+      initials: 'РК',
+    });
 
-  it('resolves the owner from any of the demo author ids', () => {
-    const result = getDemoPublicProfile('author-p5');
+    const result = getDemoPublicProfile(DEMO_ME.id);
 
     expect(result.profile).toBe(DEMO_ME);
-    expect(result.posts).toHaveLength(5);
+    expect(result.posts).toEqual([]);
   });
 
-  it('falls back to the post author for an unknown profile', () => {
+  it('returns the demo user with his local posts', () => {
+    const myPosts = [SAMPLE_POSTS[0], SAMPLE_POSTS[1]];
+    const result = getDemoPublicProfile(DEMO_ME.id, {}, myPosts);
+
+    expect(result.profile).toBe(DEMO_ME);
+    expect(result.posts).toBe(myPosts);
+  });
+
+  it('falls back to the post author for an old fixture author', () => {
     const result = getDemoPublicProfile('author-p2', { postId: 'p2' });
 
     expect(result.profile.name).toBe('Ержан М.');
     expect(result.profile.initials).toBe('ЕМ');
     expect(result.posts.map((post) => post.id)).toEqual(['p2']);
+  });
+
+  it('does not treat old fixture authors as the demo user', () => {
+    const result = getDemoPublicProfile('author-p5', { postId: 'p5' });
+
+    expect(result.profile).not.toBe(DEMO_ME);
+    expect(result.profile.name).toBe('Айгуль К.');
+    expect(result.posts.map((post) => post.id)).toEqual(['p5']);
   });
 
   it('returns an empty generic profile without a post', () => {

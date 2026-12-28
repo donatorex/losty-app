@@ -6,6 +6,7 @@ import { DEFAULT_FILTERS } from '@/features/posts/filters';
 import { useCreateMenuStore } from '@/stores/create-menu';
 import { useMapRadiusStore } from '@/stores/map-radius';
 import { useMapUiStore } from '@/stores/map-ui';
+import { useMyPostsStore } from '@/stores/my-posts';
 import { usePostFiltersStore } from '@/stores/post-filters';
 import {
   getCurrentPositionAsync,
@@ -15,7 +16,9 @@ import {
   requestForegroundPermissionsAsync,
   resetExpoLocationMock,
 } from '@/test/expo-location-mock';
+import { resetLocalPostsFiles, makeTestRecord } from '@/test/local-posts';
 import { getMockMapCamera, mockMapCanvasPropsRef } from '@/test/map-canvas-mock';
+import { mockMapLibreCalls, resetMockMapLibreCalls } from '@/test/maplibre-mock';
 import { setReducedMotionForTest } from '@/test/reanimated-mock';
 import { SAFE_AREA_METRICS } from '@/test/safe-area';
 
@@ -40,6 +43,10 @@ async function renderMapScreen() {
 
 beforeEach(() => {
   resetExpoLocationMock();
+  resetLocalPostsFiles();
+  resetMockMapLibreCalls();
+  useMyPostsStore.getState().reset();
+  useMyPostsStore.setState({ hydrated: true });
   setReducedMotionForTest(true);
   mockMapCanvasPropsRef.current = null;
   useMapUiStore.setState({ selectedId: null, exitingId: null, focusPostId: null });
@@ -108,5 +115,33 @@ describe('MapScreen my-location', () => {
     expect(useMapRadiusStore.getState().active).toBe(radiusBefore.active);
     expect(useMapRadiusStore.getState().anchor).toEqual(radiusBefore.anchor);
     expect(useMapRadiusStore.getState().radiusM).toBe(radiusBefore.radiusM);
+  });
+
+  it('shows local posts with old fixtures and focuses a published post', async () => {
+    getForegroundPermissionsAsync.mockResolvedValue(makePermission('denied'));
+    const record = makeTestRecord('local-map-1', { lng: 76.95, lat: 43.25 });
+    useMyPostsStore.setState({ records: [record], hydrated: true });
+    useMapUiStore.setState({ focusPostId: record.id });
+
+    await renderMapScreen();
+
+    await act(() => {
+      mockMapCanvasPropsRef.current?.onReady?.();
+    });
+
+    await waitFor(() => expect(useMapUiStore.getState().selectedId).toBe(record.id));
+    expect(useMapUiStore.getState().focusPostId).toBeNull();
+    expect(getMockMapCamera()?.easeTo).toHaveBeenCalledWith(
+      expect.objectContaining({ center: [76.95, 43.25], zoom: 15 }),
+    );
+
+    const source = mockMapLibreCalls.find(
+      (call) => call.type === 'source' && call.props.id === 'posts-pins',
+    );
+    const data = source?.props.data as { features?: { id?: string }[] } | undefined;
+    const ids = data?.features?.map((feature) => feature.id) ?? [];
+
+    expect(ids).toContain(record.id);
+    expect(ids).toContain('p1');
   });
 });

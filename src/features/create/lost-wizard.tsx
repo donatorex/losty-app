@@ -1,8 +1,10 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Species } from '@/features/posts/sample-posts';
+import { useMyPostsStore } from '@/stores/my-posts';
+import { buildLostPostDraft } from '@/features/create/publish-post';
 import {
   createInitialLostForm,
   LOST_WIZARD_STEPS,
@@ -37,7 +39,7 @@ export type LostWizardProps = {
   onClose: () => void;
   initialState?: LostFormState;
   initialStep?: LostWizardStep;
-  onGoToMap?: () => void;
+  onGoToMap?: (postId?: string) => void;
   onGoToProfile?: () => void;
   publishDurationMs?: number;
 };
@@ -50,6 +52,15 @@ export function LostWizard({
   onGoToProfile,
   publishDurationMs = PUBLISH_DURATION_MS,
 }: LostWizardProps) {
+  const publishPost = useMyPostsStore((state) => state.publish);
+  const publishedPostIdRef = useRef<string | null>(null);
+  const handlePublish = useCallback(
+    async (formState: LostFormState) => {
+      const published = await publishPost(buildLostPostDraft(formState));
+      publishedPostIdRef.current = published.id;
+    },
+    [publishPost],
+  );
   const {
     state,
     dispatch,
@@ -74,6 +85,7 @@ export function LostWizard({
     validateStep,
     publishStep: 'contacts',
     publishDurationMs,
+    onPublish: handlePublish,
     onClose,
   });
 
@@ -213,7 +225,7 @@ export function LostWizard({
   }, [clearFeedback, dispatch]);
 
   const handleGoToMap = useCallback(() => {
-    onGoToMap?.();
+    onGoToMap?.(publishedPostIdRef.current ?? undefined);
   }, [onGoToMap]);
 
   const handleGoToProfile = useCallback(() => {

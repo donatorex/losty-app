@@ -156,7 +156,7 @@ describe('PostDetailScreen', () => {
   it('shows the owner actions and deletes via the close sheet', async () => {
     const onEdit = jest.fn();
     const onShowOnMap = jest.fn();
-    const onRemovePost = jest.fn();
+    const onRemovePost = jest.fn(() => true);
     const onDeleted = jest.fn();
 
     await render(
@@ -196,5 +196,34 @@ describe('PostDetailScreen', () => {
 
     expect(onRemovePost).toHaveBeenCalledTimes(1);
     expect(onDeleted).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the screen when removing a post reports a persistence failure', async () => {
+    const onRemovePost = jest.fn(() => false as const);
+    const onDeleted = jest.fn();
+
+    await render(
+      <SafeAreaTestProvider>
+        <PostDetailScreen
+          isOwner
+          onBack={() => {}}
+          onDeleted={onDeleted}
+          onOpenAuth={() => {}}
+          onOpenAuthor={() => {}}
+          onRemovePost={onRemovePost}
+          post={detail('p1')}
+        />
+      </SafeAreaTestProvider>,
+    );
+
+    await fireEvent.press(screen.getByLabelText('Удалить объявление'));
+    await waitFor(() => {
+      expect(screen.getByText('Закрыть объявление?')).toBeTruthy();
+    });
+    await fireEvent.press(screen.getByLabelText('Питомец вернулся домой'));
+
+    expect(onRemovePost).toHaveBeenCalledTimes(1);
+    expect(onDeleted).not.toHaveBeenCalled();
+    expect(screen.getByText('Пропала кошка')).toBeTruthy();
   });
 });

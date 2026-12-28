@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
 import CreateFoundScreen from '@/features/create/found-route';
+import { useMapUiStore } from '@/stores/map-ui';
 
 jest.mock('expo-router', () => ({
   router: {
@@ -19,7 +20,7 @@ jest.mock('@/features/create/found-wizard', () => {
   return {
     FoundWizard: (props: {
       onClose: () => void;
-      onGoToMap: () => void;
+      onGoToMap: (postId?: string) => void;
       onGoToProfile: () => void;
     }) =>
       React.createElement(
@@ -32,7 +33,7 @@ jest.mock('@/features/create/found-wizard', () => {
         ),
         React.createElement(
           RN.Pressable,
-          { testID: 'found-map', onPress: props.onGoToMap },
+          { testID: 'found-map', onPress: () => props.onGoToMap('local-post-1') },
           React.createElement(RN.Text, null, 'map'),
         ),
         React.createElement(
@@ -50,6 +51,7 @@ const replace = router.replace as unknown as jest.Mock;
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useMapUiStore.setState({ selectedId: null, exitingId: null, focusPostId: null });
 });
 
 describe('CreateFoundScreen', () => {
@@ -68,7 +70,7 @@ describe('CreateFoundScreen', () => {
     expect(replace).toHaveBeenCalledWith('/');
   });
 
-  it('replaces to the map and profile from the success screen', async () => {
+  it('focuses the published post on the map and goes to the profile', async () => {
     await render(<CreateFoundScreen />);
 
     await fireEvent.press(screen.getByTestId('found-map'));
@@ -76,5 +78,6 @@ describe('CreateFoundScreen', () => {
 
     expect(replace).toHaveBeenNthCalledWith(1, '/');
     expect(replace).toHaveBeenNthCalledWith(2, '/profile');
+    expect(useMapUiStore.getState().focusPostId).toBe('local-post-1');
   });
 });

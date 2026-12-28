@@ -4,11 +4,11 @@ import { useBottomTabBarHeight } from 'expo-router/js-tabs';
 import type { PostSummary } from '@/features/posts/sample-posts';
 import { DEMO_ME } from '@/features/profile/profile-data';
 import { ProfileScreen } from '@/features/profile/profile-screen';
-import { useMyPostsStore } from '@/stores/my-posts';
+import { useMyPosts } from '@/stores/my-posts';
 
 export default function ProfileTab() {
   const bottomInset = useBottomTabBarHeight();
-  const posts = useMyPostsStore((state) => state.posts);
+  const posts = useMyPosts();
 
   const openPost = (post: PostSummary) => {
     router.push({ pathname: '/post/[id]', params: { id: post.id } });

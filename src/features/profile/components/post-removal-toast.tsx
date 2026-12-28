@@ -16,7 +16,7 @@ export function PostRemovalToast({ bottomOffset = 8 }: PostRemovalToastProps) {
       message={pending ? 'Объявление удалено' : ''}
       onDismiss={dismissRemoval}
       onUndo={undoRemoval}
-      resetKey={pending ? `${pending.removed.post.id}-${pending.createdAt}` : ''}
+      resetKey={pending ? `${pending.removed.record.id}-${pending.createdAt}` : ''}
       visible={pending !== null}
     />
   );

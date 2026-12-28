@@ -30,7 +30,7 @@ export const MAX_COLORS = 3;
 export const DEMO_CONTACTS = {
   phone: '+7 (777) 123-45-67',
   whatsapp: '+7 (777) 123-45-67',
-  telegram: '@aigul_k',
+  telegram: '@donatorex',
 } as const;
 
 export function toggleColorId(colorIds: number[], id: number): number[] {

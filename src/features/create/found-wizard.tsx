@@ -1,8 +1,10 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Species } from '@/features/posts/sample-posts';
+import { useMyPostsStore } from '@/stores/my-posts';
+import { buildFoundPostDraft } from '@/features/create/publish-post';
 import {
   createInitialFoundForm,
   FOUND_WIZARD_STEPS,
@@ -36,7 +38,7 @@ export type FoundWizardProps = {
   onClose: () => void;
   initialState?: FoundFormState;
   initialStep?: FoundWizardStep;
-  onGoToMap?: () => void;
+  onGoToMap?: (postId?: string) => void;
   onGoToProfile?: () => void;
   publishDurationMs?: number;
 };
@@ -49,6 +51,15 @@ export function FoundWizard({
   onGoToProfile,
   publishDurationMs = PUBLISH_DURATION_MS,
 }: FoundWizardProps) {
+  const publishPost = useMyPostsStore((state) => state.publish);
+  const publishedPostIdRef = useRef<string | null>(null);
+  const handlePublish = useCallback(
+    async (formState: FoundFormState) => {
+      const published = await publishPost(buildFoundPostDraft(formState));
+      publishedPostIdRef.current = published.id;
+    },
+    [publishPost],
+  );
   const {
     state,
     dispatch,
@@ -73,6 +84,7 @@ export function FoundWizard({
     validateStep: validateFoundStep,
     publishStep: 'contacts',
     publishDurationMs,
+    onPublish: handlePublish,
     onClose,
   });
 
@@ -196,7 +208,7 @@ export function FoundWizard({
   }, [clearFeedback, dispatch]);
 
   const handleGoToMap = useCallback(() => {
-    onGoToMap?.();
+    onGoToMap?.(publishedPostIdRef.current ?? undefined);
   }, [onGoToMap]);
 
   const handleGoToProfile = useCallback(() => {

@@ -1,16 +1,20 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 
-import { DEMO_ME, DEMO_MY_POSTS } from '@/features/profile/profile-data';
-import { useMyPostsStore } from '@/stores/my-posts';
+import { DEMO_ME } from '@/features/profile/profile-data';
 import { SafeAreaTestProvider } from '@/test/safe-area';
+import { makeTestDetail, makeTestRecord, resetLocalPostsFiles } from '@/test/local-posts';
+import { useMyPostsStore } from '@/stores/my-posts';
 import { ProfileScreen } from './profile-screen';
 import type { ProfileScreenProps } from './profile-screen';
+
+const localRecord = makeTestRecord('local-test-1');
+const localPost = makeTestDetail(localRecord);
 
 async function renderProfile(overrides: Partial<ProfileScreenProps> = {}) {
   const props: ProfileScreenProps = {
     profile: DEMO_ME,
-    posts: DEMO_MY_POSTS,
+    posts: [localPost],
     isOwner: true,
     onOpenPost: jest.fn(),
     onOpenSettings: jest.fn(),
@@ -28,20 +32,21 @@ async function renderProfile(overrides: Partial<ProfileScreenProps> = {}) {
 
 describe('ProfileScreen', () => {
   beforeEach(() => {
+    resetLocalPostsFiles();
     useMyPostsStore.getState().reset();
+    useMyPostsStore.setState({ records: [localRecord], hydrated: true });
   });
 
-  it('renders the Journal header and the author posts', async () => {
+  it('renders the Journal header for Роман К. and his local posts', async () => {
     const { view } = await renderProfile();
 
-    expect(view.getByText('Айгуль К.')).toBeTruthy();
+    expect(view.getByText('Роман К.')).toBeTruthy();
     expect(view.getByText('Помогаю потеряшкам вернуться домой. Алматы.')).toBeTruthy();
     expect(view.getByText(/На Losty с 11 сентября 2026/)).toBeTruthy();
-    expect(view.getByText('5 объявлений')).toBeTruthy();
+    expect(view.getByText('1 объявление')).toBeTruthy();
     expect(view.getByText('Мои объявления')).toBeTruthy();
-    expect(view.getAllByText('Пропала кошка')).toHaveLength(2);
-    expect(view.getAllByText('Найдена собака')).toHaveLength(2);
-    expect(view.getByText('Пропал кот')).toBeTruthy();
+    expect(view.getByText('Пропала кошка')).toBeTruthy();
+    expect(view.getByText('Сфинкс')).toBeTruthy();
   });
 
   it('opens a post and the settings stub', async () => {
@@ -50,7 +55,7 @@ describe('ProfileScreen', () => {
     await fireEvent.press(view.getByLabelText(/^Пропала кошка, Сфинкс/));
     await fireEvent.press(view.getByLabelText('Настройки'));
 
-    expect(props.onOpenPost).toHaveBeenCalledWith(expect.objectContaining({ id: 'p9' }));
+    expect(props.onOpenPost).toHaveBeenCalledWith(expect.objectContaining({ id: localRecord.id }));
     expect(props.onOpenSettings).toHaveBeenCalledTimes(1);
   });
 
@@ -65,13 +70,17 @@ describe('ProfileScreen', () => {
 
     await fireEvent.press(view.getByLabelText('Питомец вернулся домой'));
 
-    expect(useMyPostsStore.getState().posts.some((post) => post.id === 'p9')).toBe(false);
-    expect(useMyPostsStore.getState().pending?.removed.post.id).toBe('p9');
+    expect(useMyPostsStore.getState().records.some((record) => record.id === localRecord.id)).toBe(
+      false,
+    );
+    expect(useMyPostsStore.getState().pending?.removed.record.id).toBe(localRecord.id);
     expect(await view.findByText('Объявление удалено')).toBeTruthy();
 
     await fireEvent.press(view.getByLabelText('Отменить удаление'));
 
-    expect(useMyPostsStore.getState().posts.some((post) => post.id === 'p9')).toBe(true);
+    expect(useMyPostsStore.getState().records.some((record) => record.id === localRecord.id)).toBe(
+      true,
+    );
     expect(useMyPostsStore.getState().pending).toBeNull();
   });
 
@@ -85,7 +94,9 @@ describe('ProfileScreen', () => {
 
     await fireEvent.press(view.getByLabelText('Просто удалить'));
 
-    expect(useMyPostsStore.getState().posts.some((post) => post.id === 'p9')).toBe(false);
+    expect(useMyPostsStore.getState().records.some((record) => record.id === localRecord.id)).toBe(
+      false,
+    );
     expect(await view.findByText('Объявление удалено')).toBeTruthy();
   });
 
@@ -107,9 +118,11 @@ describe('ProfileScreen', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the empty owner state with a hint to use the + FAB and no create button', async () => {
+  it('shows the empty owner profile for Роман К. with a hint to use the + FAB', async () => {
     const { view } = await renderProfile({ posts: [] });
 
+    expect(view.getByText('Роман К.')).toBeTruthy();
+    expect(view.getByText('0 объявлений')).toBeTruthy();
     expect(view.getByText('Пока нет объявлений')).toBeTruthy();
     expect(
       view.getByText(

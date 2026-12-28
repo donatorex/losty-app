@@ -23,7 +23,7 @@ type PostDetailScreenProps = {
   onOpenAuthor: (authorId: string) => void;
   onEdit?: () => void;
   onShowOnMap?: () => void;
-  onRemovePost?: () => void;
+  onRemovePost?: () => boolean | void;
   onDeleted?: () => void;
 };
 
@@ -69,7 +69,8 @@ export function PostDetailScreen({
   const handleRemove = useCallback(() => {
     if (!onRemovePost) return;
     setSheetVisible(false);
-    onRemovePost();
+    const removed = onRemovePost();
+    if (removed === false) return;
     onDeleted?.();
   }, [onDeleted, onRemovePost]);
 

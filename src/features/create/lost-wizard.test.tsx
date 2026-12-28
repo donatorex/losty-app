@@ -7,7 +7,9 @@ import { Image, StyleSheet } from 'react-native';
 import { createInitialLostForm, LOST_DEMO_CONTACTS } from '@/features/create/lost-form';
 import type { LostFormState, LostWizardStep } from '@/features/create/lost-form';
 import { mockMapCanvasPropsRef } from '@/test/map-canvas-mock';
+import { resetLocalPostsFiles, seedMockPhoto } from '@/test/local-posts';
 import { SafeAreaTestProvider } from '@/test/safe-area';
+import { useMyPostsStore } from '@/stores/my-posts';
 import { colors } from '@/theme/tokens';
 
 import { LostWizard, PUBLISH_DURATION_MS } from './lost-wizard';
@@ -54,6 +56,8 @@ function mockImageSize(width = 1000, height = 800) {
 }
 
 beforeEach(() => {
+  resetLocalPostsFiles();
+  useMyPostsStore.getState().reset();
   mockMapCanvasPropsRef.current = null;
   picker.requestCameraPermissionsAsync.mockReset();
   picker.requestMediaLibraryPermissionsAsync.mockReset();
@@ -82,13 +86,14 @@ function makeState(overrides: Partial<LostFormState> = {}): LostFormState {
 }
 
 function makeReadyState(overrides: Partial<LostFormState> = {}): LostFormState {
+  const photoUri = seedMockPhoto('lost-photo-1.jpg');
   return makeState({
     species: 'cat',
     photos: [
       {
         id: 'photo-1',
-        uri: 'file:///photo-1.jpg',
-        originalUri: 'file:///photo-1.jpg',
+        uri: photoUri,
+        originalUri: photoUri,
         cropRatio: 'original',
       },
     ],
@@ -583,17 +588,29 @@ describe('LostWizard', () => {
       expect(screen.queryByTestId('wizard-header')).toBeNull();
       expect(screen.queryByTestId('wizard-footer')).toBeNull();
 
-      await act(() => {
-        jest.advanceTimersByTime(PUBLISH_DURATION_MS);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(PUBLISH_DURATION_MS);
       });
 
       expect(screen.getByText('Объявление опубликовано')).toBeTruthy();
       expect(screen.getByText('Его уже видно на карте и в вашем профиле.')).toBeTruthy();
       expect(screen.getByTestId('publish-success')).toBeTruthy();
 
+      const records = useMyPostsStore.getState().records;
+      expect(records).toHaveLength(1);
+      expect(records[0]).toMatchObject({
+        kind: 'lost',
+        species: 'cat',
+        petName: 'Бусинка',
+        breed: 'Британская короткошёрстная',
+        sex: 'female',
+        colorIds: [5],
+        photoFiles: ['photo-0.jpg'],
+      });
+
       await fireEvent.press(screen.getByText('На карту'));
 
-      expect(onGoToMap).toHaveBeenCalledTimes(1);
+      expect(onGoToMap).toHaveBeenCalledWith(records[0].id);
       expect(onGoToProfile).not.toHaveBeenCalled();
     } finally {
       jest.useRealTimers();
@@ -615,8 +632,8 @@ describe('LostWizard', () => {
       });
 
       await fireEvent.press(screen.getByText('Опубликовать'));
-      await act(() => {
-        jest.advanceTimersByTime(PUBLISH_DURATION_MS);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(PUBLISH_DURATION_MS);
       });
 
       await fireEvent.press(screen.getByText('В профиль'));
@@ -643,8 +660,8 @@ describe('LostWizard', () => {
 
       expect(screen.getByText('Публикуем объявление…')).toBeTruthy();
 
-      await act(() => {
-        jest.advanceTimersByTime(PUBLISH_DURATION_MS);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(PUBLISH_DURATION_MS);
       });
 
       expect(screen.getByText('Объявление опубликовано')).toBeTruthy();
@@ -688,8 +705,8 @@ describe('LostWizard', () => {
       expect(screen.getByLabelText('Телефон').props.value).toBe('+7 (777) 123-45-67');
 
       await fireEvent.press(screen.getByText('Опубликовать'));
-      await act(() => {
-        jest.advanceTimersByTime(PUBLISH_DURATION_MS);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(PUBLISH_DURATION_MS);
       });
 
       expect(screen.getByText('Объявление опубликовано')).toBeTruthy();
@@ -737,8 +754,8 @@ describe('LostWizard', () => {
 
       expect(publishTimers).toHaveLength(1);
 
-      await act(() => {
-        jest.advanceTimersByTime(PUBLISH_DURATION_MS);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(PUBLISH_DURATION_MS);
       });
 
       expect(screen.getByText('Объявление опубликовано')).toBeTruthy();

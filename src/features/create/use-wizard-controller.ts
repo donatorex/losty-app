@@ -8,6 +8,7 @@ import type { LostFieldError, LostFieldErrorField } from '@/features/create/vali
 
 const HIGHLIGHT_DURATION_MS = 1300;
 export const PUBLISH_DURATION_MS = 1400;
+export const PUBLISH_ERROR_MESSAGE = 'Не удалось опубликовать объявление. Попробуйте ещё раз.';
 
 type WizardControllerOptions<TState, TAction, TStep extends string> = {
   steps: readonly TStep[];
@@ -17,6 +18,7 @@ type WizardControllerOptions<TState, TAction, TStep extends string> = {
   validateStep: (step: TStep, state: TState) => LostFieldError | null;
   publishStep: TStep;
   publishDurationMs?: number;
+  onPublish?: (state: TState) => Promise<void> | void;
   onClose: () => void;
 };
 
@@ -28,6 +30,7 @@ export function useWizardController<TState, TAction, TStep extends string>({
   validateStep,
   publishStep,
   publishDurationMs = PUBLISH_DURATION_MS,
+  onPublish,
   onClose,
 }: WizardControllerOptions<TState, TAction, TStep>) {
   const [state, dispatch] = useReducer(reducer, initialState);
@@ -45,6 +48,7 @@ export function useWizardController<TState, TAction, TStep extends string>({
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isPublishingRef = useRef(false);
   const publishTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const publishRunRef = useRef(0);
   const reducedMotion = useReducedMotion();
 
   const currentStep = (steps[stepIndex] ?? steps[0]) as TStep;
@@ -60,6 +64,7 @@ export function useWizardController<TState, TAction, TStep extends string>({
 
   useEffect(
     () => () => {
+      publishRunRef.current += 1;
       if (publishTimerRef.current) {
         clearTimeout(publishTimerRef.current);
         publishTimerRef.current = null;
@@ -115,10 +120,31 @@ export function useWizardController<TState, TAction, TStep extends string>({
     if (currentStep === publishStep) {
       isPublishingRef.current = true;
       setPublishStatus('publishing');
-      publishTimerRef.current = setTimeout(() => {
-        publishTimerRef.current = null;
-        setPublishStatus('success');
-      }, publishDurationMs);
+      const runId = publishRunRef.current + 1;
+      publishRunRef.current = runId;
+      const timerDone = new Promise<void>((resolve) => {
+        publishTimerRef.current = setTimeout(() => {
+          publishTimerRef.current = null;
+          resolve();
+        }, publishDurationMs);
+      });
+      const publishDone = Promise.resolve().then(() => onPublish?.(state));
+      void Promise.all([timerDone, publishDone]).then(
+        () => {
+          if (publishRunRef.current !== runId) return;
+          setPublishStatus('success');
+        },
+        () => {
+          if (publishRunRef.current !== runId) return;
+          if (publishTimerRef.current) {
+            clearTimeout(publishTimerRef.current);
+            publishTimerRef.current = null;
+          }
+          isPublishingRef.current = false;
+          setPublishStatus(null);
+          showError({ field: 'contacts', message: PUBLISH_ERROR_MESSAGE });
+        },
+      );
       return;
     }
     if (stepIndex >= steps.length - 1) return;
@@ -126,6 +152,7 @@ export function useWizardController<TState, TAction, TStep extends string>({
   }, [
     clearFeedback,
     currentStep,
+    onPublish,
     publishDurationMs,
     publishStep,
     showError,

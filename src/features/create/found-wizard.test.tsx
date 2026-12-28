@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { StyleSheet } from 'react-native';
@@ -7,10 +7,13 @@ import { StyleSheet } from 'react-native';
 import { createInitialFoundForm, FOUND_DEMO_CONTACTS } from '@/features/create/found-form';
 import type { FoundFormState, FoundWizardStep } from '@/features/create/found-form';
 import { formatEventTime } from '@/features/create/date-time';
+import { PUBLISH_ERROR_MESSAGE } from '@/features/create/use-wizard-controller';
 import { PIN_IMAGES } from '@/features/map/pin-assets';
+import * as localPostsStorage from '@/features/posts/local-posts-storage';
 import { SAMPLE_POSTS } from '@/features/posts/sample-posts';
 import { useMyPostsStore } from '@/stores/my-posts';
 import { mockMapCanvasPropsRef } from '@/test/map-canvas-mock';
+import { resetLocalPostsFiles, seedMockPhoto } from '@/test/local-posts';
 import { SafeAreaTestProvider } from '@/test/safe-area';
 import { colors, palette } from '@/theme/tokens';
 
@@ -41,6 +44,8 @@ const imagePicker = ImagePicker as unknown as {
 const manipulator = ImageManipulator as unknown as { manipulateAsync: AsyncMock };
 
 beforeEach(() => {
+  resetLocalPostsFiles();
+  useMyPostsStore.getState().reset();
   mockMapCanvasPropsRef.current = null;
   imagePicker.requestCameraPermissionsAsync.mockReset();
   imagePicker.requestMediaLibraryPermissionsAsync.mockReset();
@@ -63,13 +68,14 @@ function makeState(overrides: Partial<FoundFormState> = {}): FoundFormState {
 }
 
 function makeReadyState(overrides: Partial<FoundFormState> = {}): FoundFormState {
+  const photoUri = seedMockPhoto('found-photo-1.jpg');
   return makeState({
     species: 'cat',
     photos: [
       {
         id: 'photo-1',
-        uri: 'file:///photo-1.jpg',
-        originalUri: 'file:///photo-1.jpg',
+        uri: photoUri,
+        originalUri: photoUri,
         cropRatio: 'original',
       },
     ],
@@ -83,7 +89,7 @@ function makeReadyState(overrides: Partial<FoundFormState> = {}): FoundFormState
 type RenderWizardProps = {
   initialState?: FoundFormState;
   initialStep?: FoundWizardStep;
-  onGoToMap?: () => void;
+  onGoToMap?: (postId?: string) => void;
   onGoToProfile?: () => void;
   publishDurationMs?: number;
 };
@@ -361,17 +367,32 @@ describe('FoundWizard', () => {
       expect(screen.queryByTestId('wizard-header')).toBeNull();
       expect(screen.queryByTestId('wizard-footer')).toBeNull();
 
-      await act(() => {
-        jest.advanceTimersByTime(PUBLISH_DURATION_MS);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(PUBLISH_DURATION_MS);
       });
 
       expect(screen.getByText('Объявление опубликовано')).toBeTruthy();
       expect(screen.getByText('Его уже видно на карте и в вашем профиле.')).toBeTruthy();
       expect(screen.getByTestId('publish-success')).toBeTruthy();
 
+      const records = useMyPostsStore.getState().records;
+      expect(records).toHaveLength(1);
+      expect(records[0]).toMatchObject({
+        kind: 'found',
+        species: 'cat',
+        sex: null,
+        petName: null,
+        breedId: null,
+        breed: 'Порода не указана',
+        colorIds: [],
+        rewardKzt: null,
+        contacts: {},
+        photoFiles: ['photo-0.jpg'],
+      });
+
       await fireEvent.press(screen.getByText('На карту'));
 
-      expect(onGoToMap).toHaveBeenCalledTimes(1);
+      expect(onGoToMap).toHaveBeenCalledWith(records[0].id);
       expect(onGoToProfile).not.toHaveBeenCalled();
     } finally {
       jest.useRealTimers();
@@ -396,8 +417,8 @@ describe('FoundWizard', () => {
 
       expect(screen.getByText('Публикуем объявление…')).toBeTruthy();
 
-      await act(() => {
-        jest.advanceTimersByTime(PUBLISH_DURATION_MS);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(PUBLISH_DURATION_MS);
       });
 
       await fireEvent.press(screen.getByText('В профиль'));
@@ -457,11 +478,10 @@ describe('FoundWizard', () => {
     expect(screen.queryByText('Черновик сохранён')).toBeNull();
   });
 
-  it('does not write the published post to fixtures, store or detail', async () => {
+  it('writes the published found post to the local store and keeps fixtures intact', async () => {
     jest.useFakeTimers();
 
     try {
-      const storeBefore = useMyPostsStore.getState().posts.map((post) => post.id);
       const sampleBefore = SAMPLE_POSTS.map((post) => post.id);
 
       await renderWizard({
@@ -472,15 +492,89 @@ describe('FoundWizard', () => {
       });
 
       await fireEvent.press(screen.getByText('Опубликовать'));
-      await act(() => {
-        jest.advanceTimersByTime(PUBLISH_DURATION_MS);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(PUBLISH_DURATION_MS);
       });
 
       expect(screen.getByTestId('publish-success')).toBeTruthy();
-      expect(useMyPostsStore.getState().posts.map((post) => post.id)).toEqual(storeBefore);
+
+      const records = useMyPostsStore.getState().records;
+      expect(records).toHaveLength(1);
+      expect(records[0]).toMatchObject({
+        kind: 'found',
+        petName: null,
+        rewardKzt: null,
+        contacts: {
+          phone: '+7 (777) 123-45-67',
+          whatsapp: '77771234567',
+          telegram: 'donatorex',
+        },
+      });
       expect(SAMPLE_POSTS.map((post) => post.id)).toEqual(sampleBefore);
     } finally {
       jest.useRealTimers();
+    }
+  });
+
+  it('returns to the contacts step with an error when saving fails and allows retry', async () => {
+    const state = makeReadyState({
+      photos: [
+        {
+          id: 'photo-1',
+          uri: 'file:///mock/cache/missing-publish.jpg',
+          originalUri: 'file:///mock/cache/missing-publish.jpg',
+          cropRatio: 'original',
+        },
+      ],
+    });
+
+    await renderWizard({ initialState: state, initialStep: 'contacts' });
+
+    await fireEvent.press(screen.getByText('Опубликовать'));
+
+    await waitFor(() => {
+      expect(screen.getByText(PUBLISH_ERROR_MESSAGE)).toBeTruthy();
+    });
+    expect(screen.queryByTestId('publish-publishing')).toBeNull();
+    expect(screen.getByText('Как с вами связаться?')).toBeTruthy();
+    expect(screen.getByText('6 / 6')).toBeTruthy();
+    expect(useMyPostsStore.getState().records).toEqual([]);
+
+    await fireEvent.press(screen.getByText('Опубликовать'));
+
+    await waitFor(() => {
+      expect(screen.getByText(PUBLISH_ERROR_MESSAGE)).toBeTruthy();
+    });
+    expect(screen.getByText('Как с вами связаться?')).toBeTruthy();
+  });
+
+  it('publishes successfully on retry after a storage failure', async () => {
+    const spy = jest
+      .spyOn(localPostsStorage, 'saveLocalPostPhotos')
+      .mockRejectedValueOnce(new Error('disk full'));
+
+    try {
+      await renderWizard({
+        initialState: makeReadyState(),
+        initialStep: 'contacts',
+        publishDurationMs: 1,
+      });
+
+      await fireEvent.press(screen.getByText('Опубликовать'));
+
+      await waitFor(() => {
+        expect(screen.getByText(PUBLISH_ERROR_MESSAGE)).toBeTruthy();
+      });
+      expect(useMyPostsStore.getState().records).toEqual([]);
+
+      await fireEvent.press(screen.getByText('Опубликовать'));
+
+      await waitFor(() => {
+        expect(screen.getByTestId('publish-success')).toBeTruthy();
+      });
+      expect(useMyPostsStore.getState().records).toHaveLength(1);
+    } finally {
+      spy.mockRestore();
     }
   });
 });
