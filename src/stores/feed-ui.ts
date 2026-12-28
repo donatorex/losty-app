@@ -16,7 +16,7 @@ type FeedUiState = {
 export const useFeedUiStore = create<FeedUiState>((set) => ({
   query: '',
   sort: 'new',
-  view: 'list',
+  view: 'grid',
   setQuery: (query) => set({ query }),
   setSort: (sort) => set({ sort }),
   setView: (view) => set({ view }),

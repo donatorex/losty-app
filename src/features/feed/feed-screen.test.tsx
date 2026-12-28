@@ -14,17 +14,18 @@ const push = router.push as unknown as jest.Mock;
 
 describe('FeedScreen', () => {
   beforeEach(() => {
-    useFeedUiStore.setState({ query: '', sort: 'new', view: 'list' });
+    useFeedUiStore.setState({ query: '', sort: 'new', view: 'grid' });
     usePostFiltersStore.setState({ filters: DEFAULT_FILTERS });
     push.mockClear();
   });
 
-  it('renders the search, header and feed cards', async () => {
+  it('renders the grid by default with the search, header and tiles', async () => {
     await render(<FeedScreen />);
 
     expect(screen.getByPlaceholderText('Кличка, порода, окрас…')).toBeTruthy();
     expect(screen.getByText('12 объявлений')).toBeTruthy();
-    expect(screen.getAllByText('Пропала кошка').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Сфинкс')).toBeNull();
+    expect(screen.getAllByLabelText(/^Пропала кошка, /).length).toBeGreaterThan(0);
   });
 
   it('opens a listing from the card', async () => {
@@ -100,10 +101,8 @@ describe('FeedScreen', () => {
     expect(screen.queryByLabelText('Вид: Кошки')).toBeNull();
   });
 
-  it('switches to the grid and back to the list', async () => {
+  it('starts in the grid and switches to the list and back', async () => {
     await render(<FeedScreen />);
-
-    await fireEvent.press(screen.getByLabelText('Сетка'));
 
     expect(useFeedUiStore.getState().view).toBe('grid');
     expect(screen.queryByText('Сфинкс')).toBeNull();
@@ -113,6 +112,12 @@ describe('FeedScreen', () => {
 
     expect(useFeedUiStore.getState().view).toBe('list');
     expect(screen.getByText('Сфинкс')).toBeTruthy();
+
+    await fireEvent.press(screen.getByLabelText('Сетка'));
+
+    expect(useFeedUiStore.getState().view).toBe('grid');
+    expect(screen.queryByText('Сфинкс')).toBeNull();
+    expect(screen.getByLabelText(/^Пропала кошка, Сфинкс/)).toBeTruthy();
   });
 
   it('opens a listing from a grid tile', async () => {
@@ -166,7 +171,7 @@ describe('FeedScreen', () => {
     await render(<FeedScreen posts={posts} />);
 
     expect(screen.getByText('1284 объявления')).toBeTruthy();
-    expect(screen.getAllByText('Пропала кошка').length).toBeGreaterThan(0);
+    expect(screen.getAllByLabelText(/^Пропала кошка, /).length).toBeGreaterThan(0);
   });
 
   it('resets all filters and the query from the empty state', async () => {
