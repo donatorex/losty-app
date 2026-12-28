@@ -3,8 +3,14 @@ import type { CameraRef, MapRef, PressEvent } from '@maplibre/maplibre-react-nat
 import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import type { LayoutChangeEvent, NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { NativeSyntheticEvent } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { MiniCard } from '@/features/posts/components/mini-card';
 import { countActiveFilterGroups, DEFAULT_FILTERS, filterPosts } from '@/features/posts/filters';
@@ -19,6 +25,7 @@ import { useCreateMenuStore } from '@/stores/create-menu';
 import { usePostFiltersStore } from '@/stores/post-filters';
 import { useMapRadiusStore } from '@/stores/map-radius';
 import { useMapUiStore } from '@/stores/map-ui';
+import { easeSheet } from '@/theme/easing';
 import { motion } from '@/theme/tokens';
 import { RadiusCenter } from './components/radius-center';
 import { RadiusCounter } from './components/radius-counter';
@@ -26,12 +33,23 @@ import { RadiusHint } from './components/radius-hint';
 import { RadiusSlider } from './components/radius-slider';
 import { EmptyFiltersBanner } from './components/empty-filters-banner';
 import { FilterBar } from './components/filter-bar';
+import { MyLocationButton } from './components/my-location-button';
 import { FilterSheet } from '@/features/posts/components/filter-sheet';
+import { UserLocationDot } from './layers/user-location-dot';
 import { PinsLayer } from './layers/pins-layer';
 import { RadiusLayer } from './layers/radius-layer';
 import { MapCanvas } from './map-canvas';
+import {
+  LOCATION_BUTTON_BOTTOM,
+  LOCATION_BUTTON_EDGE,
+  LOCATION_BUTTON_SIZE,
+  LOCATION_ZOOM,
+  getLocationButtonLift,
+} from './my-location';
+import type { MyLocationPosition } from './my-location';
 import { PIN_IMAGES } from './pin-assets';
 import { counterPoint, filterPostsByRadius, radiusBounds } from './radius';
+import { useMyLocation } from './use-my-location';
 
 const EMPTY_POSTS: PostSummary[] = [];
 const MemoMapCanvas = memo(MapCanvas);
@@ -67,7 +85,29 @@ export function MapScreen() {
 
   const [sheetVisible, setSheetVisible] = useState(false);
   const [mapReady, setMapReady] = useState(false);
+  const [cardHeight, setCardHeight] = useState(0);
   const pendingFocusRef = useRef<string | null>(null);
+  const reducedMotion = useReducedMotion();
+  const cardLift = useSharedValue(0);
+  const handleLocationFound = useCallback(
+    (location: MyLocationPosition) => {
+      cameraRef.current?.easeTo({
+        center: [location.lng, location.lat],
+        zoom: LOCATION_ZOOM,
+        duration: reducedMotion ? 0 : motion.sheet,
+        easing: 'ease',
+      });
+    },
+    [reducedMotion],
+  );
+  const {
+    position: myLocation,
+    busy: locating,
+    locate,
+  } = useMyLocation({ active: isFocused, ready: mapReady, onLocated: handleLocationFound });
+  const locationButtonStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: -cardLift.get() }],
+  }));
 
   const basePosts = __DEV__ ? SAMPLE_POSTS : EMPTY_POSTS;
   const posts = useVisiblePosts(basePosts);
@@ -119,6 +159,19 @@ export function MapScreen() {
   );
   const displayedPost = selectedPost ?? exitingPost;
   const open = selectedId !== null;
+  const cardVisible = displayedPost !== null;
+
+  useEffect(() => {
+    const target = getLocationButtonLift({ cardVisible, cardHeight, radiusActive });
+    cardLift.set(
+      reducedMotion ? target : withTiming(target, { duration: motion.sheet, easing: easeSheet }),
+    );
+  }, [cardHeight, cardVisible, cardLift, radiusActive, reducedMotion]);
+
+  const handleCardLayout = useCallback((event: LayoutChangeEvent) => {
+    const next = Math.round(event.nativeEvent.layout.height);
+    setCardHeight((current) => (current === next ? current : next));
+  }, []);
 
   useEffect(() => {
     if (selectedId !== null && !visiblePosts.some((post) => post.id === selectedId)) {
@@ -169,6 +222,7 @@ export function MapScreen() {
   }, [applyFocus, isFocused, mapReady, posts]);
 
   const handleMapReady = useCallback(() => setMapReady(true), []);
+  const handleMapError = useCallback(() => setMapReady(false), []);
 
   const fitRadius = useCallback(
     (anchor: [number, number], radius: number) => {
@@ -199,6 +253,11 @@ export function MapScreen() {
     const menu = useCreateMenuStore.getState();
     if (menu.open) menu.closeMenu();
   }, []);
+
+  const handleLocationPress = useCallback(() => {
+    closeCreateMenu();
+    locate();
+  }, [closeCreateMenu, locate]);
 
   const handleLongPress = useCallback(
     async (event: NativeSyntheticEvent<PressEvent>) => {
@@ -324,6 +383,7 @@ export function MapScreen() {
         {radiusActive && counter ? (
           <RadiusCounter point={counter} count={visiblePosts.length} />
         ) : null}
+        <UserLocationDot position={myLocation} />
       </>
     ),
     [
@@ -331,6 +391,7 @@ export function MapScreen() {
       counter,
       data,
       dimmedData,
+      myLocation,
       radiusActive,
       radiusM,
       select,
@@ -369,6 +430,7 @@ export function MapScreen() {
       <MemoMapCanvas
         cameraRef={cameraRef}
         mapRef={mapRef}
+        onError={handleMapError}
         onInteractionChange={handleInteractionChange}
         onLongPress={handleLongPress}
         onPress={handleMapPress}
@@ -392,8 +454,24 @@ export function MapScreen() {
 
       <RadiusHint visible={radiusActive} />
 
+      <Animated.View
+        pointerEvents="box-none"
+        style={[styles.locationLayer, locationButtonStyle]}
+        testID="my-location-layer"
+      >
+        <MyLocationButton
+          busy={locating}
+          disabled={!mapReady || !isFocused}
+          onPress={handleLocationPress}
+        />
+      </Animated.View>
+
       {displayedPost ? (
-        <View pointerEvents={open ? 'box-none' : 'none'} style={styles.cardLayer}>
+        <View
+          onLayout={handleCardLayout}
+          pointerEvents={open ? 'box-none' : 'none'}
+          style={styles.cardLayer}
+        >
           <MiniCard
             open={open}
             post={displayedPost}
@@ -432,5 +510,13 @@ const styles = StyleSheet.create({
     right: 16,
     bottom: 8,
     zIndex: 30,
+  },
+  locationLayer: {
+    position: 'absolute',
+    right: LOCATION_BUTTON_EDGE,
+    bottom: LOCATION_BUTTON_BOTTOM,
+    width: LOCATION_BUTTON_SIZE,
+    height: LOCATION_BUTTON_SIZE,
+    zIndex: 40,
   },
 });

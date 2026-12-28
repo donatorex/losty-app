@@ -32,6 +32,17 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     '@maplibre/maplibre-react-native',
     '@react-native-community/datetimepicker',
     [
+      'expo-location',
+      {
+        locationWhenInUsePermission:
+          'Разрешите Losty доступ к вашему местоположению, чтобы показать, где вы находитесь, и центрировать карту.',
+        locationAlwaysAndWhenInUsePermission: false,
+        locationAlwaysPermission: false,
+        locationFullAccuracyPermission: false,
+        motionUsagePermission: false,
+      },
+    ],
+    [
       'expo-image-picker',
       {
         photosPermission:

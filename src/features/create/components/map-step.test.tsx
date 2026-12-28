@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ViewState } from '@maplibre/maplibre-react-native';
 import { StyleSheet } from 'react-native';
 
@@ -7,7 +7,18 @@ import type { LostFormLocation } from '@/features/create/lost-form';
 import { ALMATY_CENTER } from '@/features/map/config';
 import { PIN_IMAGES } from '@/features/map/pin-assets';
 import type { Species } from '@/features/posts/sample-posts';
-import { mockMapCanvasPropsRef } from '@/test/map-canvas-mock';
+import {
+  getCurrentPositionAsync,
+  getForegroundPermissionsAsync,
+  getLastKnownPositionAsync,
+  hasServicesEnabledAsync,
+  makeMockLocation,
+  makePermission,
+  requestForegroundPermissionsAsync,
+  resetExpoLocationMock,
+} from '@/test/expo-location-mock';
+import type { MockLocationObject } from '@/test/expo-location-mock';
+import { getMockMapCamera, mockMapCanvasPropsRef } from '@/test/map-canvas-mock';
 import { SafeAreaTestProvider } from '@/test/safe-area';
 
 import { MAP_STEP_ZOOM, MapStep } from './map-step';
@@ -64,6 +75,11 @@ function pinSource(species: Species) {
 
 beforeEach(() => {
   mockMapCanvasPropsRef.current = null;
+  resetExpoLocationMock();
+});
+
+afterEach(() => {
+  jest.useRealTimers();
 });
 
 describe('MapStep', () => {
@@ -87,6 +103,7 @@ describe('MapStep', () => {
     expect(mockMapCanvasPropsRef.current?.initialCenter).toEqual(ALMATY_CENTER);
     expect(mockMapCanvasPropsRef.current?.initialZoom).toBe(MAP_STEP_ZOOM);
     expect(mockMapCanvasPropsRef.current?.children).toBeUndefined();
+    expect(screen.queryByTestId('my-location-button')).toBeNull();
 
     const pin = screen.getByTestId('map-step-pin', { includeHiddenElements: true });
     expect(pin.props.accessible).toBe(false);
@@ -169,9 +186,11 @@ describe('MapStep', () => {
 
   it('starts from a saved location and confirms it without map movement', async () => {
     const location = { lng: 76.93, lat: 43.24 };
+    getForegroundPermissionsAsync.mockResolvedValue(makePermission('granted'));
     const { onConfirm } = await renderStep({ location });
 
     expect(mockMapCanvasPropsRef.current?.initialCenter).toEqual([location.lng, location.lat]);
+    expect(getForegroundPermissionsAsync).not.toHaveBeenCalled();
 
     await act(() => {
       mockMapCanvasPropsRef.current?.onReady?.();
@@ -180,6 +199,125 @@ describe('MapStep', () => {
     await fireEvent.press(screen.getByTestId('map-step-next'));
 
     expect(onConfirm).toHaveBeenCalledWith(location);
+    expect(getMockMapCamera()?.jumpTo).not.toHaveBeenCalled();
+  });
+
+  it('centers on the current position when there is no saved location', async () => {
+    getForegroundPermissionsAsync.mockResolvedValue(makePermission('granted'));
+    getLastKnownPositionAsync.mockResolvedValue(makeMockLocation(76.95, 43.25, 12));
+    const { onConfirm } = await renderStep();
+
+    await act(() => {
+      mockMapCanvasPropsRef.current?.onReady?.();
+    });
+
+    await waitFor(() =>
+      expect(getMockMapCamera()?.jumpTo).toHaveBeenCalledWith({
+        center: [76.95, 43.25],
+        zoom: MAP_STEP_ZOOM,
+      }),
+    );
+
+    await fireEvent.press(screen.getByTestId('map-step-next'));
+    expect(onConfirm).toHaveBeenCalledWith({ lng: 76.95, lat: 43.25 });
+  });
+
+  it('uses a fresh position when there is no last known one', async () => {
+    getForegroundPermissionsAsync.mockResolvedValue(makePermission('granted'));
+    getLastKnownPositionAsync.mockResolvedValue(null);
+    getCurrentPositionAsync.mockResolvedValue(makeMockLocation(76.94, 43.24, 15));
+    const { onConfirm } = await renderStep();
+
+    await act(() => {
+      mockMapCanvasPropsRef.current?.onReady?.();
+    });
+
+    await waitFor(() =>
+      expect(getMockMapCamera()?.jumpTo).toHaveBeenCalledWith({
+        center: [76.94, 43.24],
+        zoom: MAP_STEP_ZOOM,
+      }),
+    );
+
+    await fireEvent.press(screen.getByTestId('map-step-next'));
+    expect(onConfirm).toHaveBeenCalledWith({ lng: 76.94, lat: 43.24 });
+  });
+
+  it('does not prompt or move the map without granted access', async () => {
+    getForegroundPermissionsAsync.mockResolvedValue(makePermission('denied', false));
+    const { onConfirm } = await renderStep();
+
+    await act(() => {
+      mockMapCanvasPropsRef.current?.onReady?.();
+    });
+
+    await waitFor(() => expect(getForegroundPermissionsAsync).toHaveBeenCalled());
+    expect(requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+    expect(getMockMapCamera()?.jumpTo).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByTestId('map-step-next'));
+    expect(onConfirm).toHaveBeenCalledWith({ lng: ALMATY_CENTER[0], lat: ALMATY_CENTER[1] });
+  });
+
+  it('does not override a viewport the user already moved while locating', async () => {
+    getForegroundPermissionsAsync.mockResolvedValue(makePermission('granted'));
+    let resolveLastKnown: (value: MockLocationObject | null) => void = () => undefined;
+    getLastKnownPositionAsync.mockImplementation(
+      () =>
+        new Promise<MockLocationObject | null>((resolve) => {
+          resolveLastKnown = resolve;
+        }),
+    );
+    const { onConfirm } = await renderStep();
+
+    await act(() => {
+      mockMapCanvasPropsRef.current?.onReady?.();
+      mockMapCanvasPropsRef.current?.onInteractionChange?.(true);
+      mockMapCanvasPropsRef.current?.onViewStateChange?.(makeViewState([76.9, 43.2]));
+    });
+    await waitFor(() => expect(getLastKnownPositionAsync).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      resolveLastKnown(makeMockLocation(76.95, 43.25, 10));
+    });
+
+    expect(getMockMapCamera()?.jumpTo).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('map-step-next'));
+    expect(onConfirm).toHaveBeenCalledWith({ lng: 76.9, lat: 43.2 });
+  });
+
+  it('keeps the Almaty center when location services are disabled', async () => {
+    hasServicesEnabledAsync.mockResolvedValue(false);
+    getForegroundPermissionsAsync.mockResolvedValue(makePermission('granted'));
+    const { onConfirm } = await renderStep();
+
+    await act(() => {
+      mockMapCanvasPropsRef.current?.onReady?.();
+    });
+    await waitFor(() => expect(hasServicesEnabledAsync).toHaveBeenCalled());
+
+    expect(getForegroundPermissionsAsync).not.toHaveBeenCalled();
+    expect(getMockMapCamera()?.jumpTo).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByTestId('map-step-next'));
+    expect(onConfirm).toHaveBeenCalledWith({ lng: ALMATY_CENTER[0], lat: ALMATY_CENTER[1] });
+  });
+
+  it('ignores positions outside Almaty', async () => {
+    getForegroundPermissionsAsync.mockResolvedValue(makePermission('granted'));
+    getLastKnownPositionAsync.mockResolvedValue(null);
+    getCurrentPositionAsync.mockResolvedValue(makeMockLocation(37.6173, 55.7558, 20));
+    const { onConfirm } = await renderStep();
+
+    await act(() => {
+      mockMapCanvasPropsRef.current?.onReady?.();
+    });
+
+    await waitFor(() => expect(getCurrentPositionAsync).toHaveBeenCalled());
+    expect(getMockMapCamera()?.jumpTo).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByTestId('map-step-next'));
+    expect(onConfirm).toHaveBeenCalledWith({ lng: ALMATY_CENTER[0], lat: ALMATY_CENTER[1] });
   });
 
   it('does not confirm before ready or after a map error', async () => {
@@ -223,5 +361,6 @@ describe('MapStep', () => {
       ),
     ).toBeTruthy();
     expect(pinSource('cat')).toBe(PIN_IMAGES['pin-found-cat']);
+    expect(screen.queryByTestId('my-location-button')).toBeNull();
   });
 });

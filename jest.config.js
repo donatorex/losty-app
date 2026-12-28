@@ -9,5 +9,7 @@ module.exports = {
     '^react-native-gesture-handler$': '<rootDir>/src/test/gesture-handler-mock.tsx',
     '^react-native-gesture-handler/ReanimatedSwipeable$':
       '<rootDir>/src/test/reanimated-swipeable-mock.tsx',
+    '^expo-location$': '<rootDir>/src/test/expo-location-mock.ts',
+    '^@maplibre/maplibre-react-native$': '<rootDir>/src/test/maplibre-mock.tsx',
   },
 };

@@ -28,6 +28,7 @@ export const palette = {
     roadEdge: '#DCD4C2',
     park: '#D6E7C4',
     water: '#AED2EE',
+    location: '#007AFF',
   },
   glass: {
     bg: 'rgba(255,253,248,.76)',
