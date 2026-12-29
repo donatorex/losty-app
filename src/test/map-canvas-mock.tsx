@@ -1,5 +1,11 @@
 import { jest } from '@jest/globals';
-import type { CameraRef, MapRef, PressEvent, ViewState } from '@maplibre/maplibre-react-native';
+import type {
+  CameraRef,
+  MapRef,
+  PressEvent,
+  ViewState,
+  ViewStateChangeEvent,
+} from '@maplibre/maplibre-react-native';
 import { useEffect } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import type { NativeSyntheticEvent } from 'react-native';
@@ -11,9 +17,12 @@ export type MapCanvasMockProps = {
   mapRef?: RefObject<MapRef | null>;
   initialCenter?: [number, number];
   initialZoom?: number;
+  initialBearing?: number;
   onReady?: () => void;
   onError?: () => void;
   onViewStateChange?: (state: ViewState) => void;
+  onViewStateChanging?: (state: ViewStateChangeEvent) => void;
+  onUserInteractionStart?: () => void;
   onInteractionChange?: (active: boolean) => void;
   onLongPress?: (event: NativeSyntheticEvent<PressEvent>) => void;
   onPress?: () => void;

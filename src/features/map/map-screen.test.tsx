@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import type { ViewStateChangeEvent } from '@maplibre/maplibre-react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { DEFAULT_FILTERS } from '@/features/posts/filters';
 import { useCreateMenuStore } from '@/stores/create-menu';
 import { useMapRadiusStore } from '@/stores/map-radius';
+import { useMapSettingsStore } from '@/stores/map-settings';
 import { useMapUiStore } from '@/stores/map-ui';
 import { useMyPostsStore } from '@/stores/my-posts';
 import { usePostFiltersStore } from '@/stores/post-filters';
@@ -22,6 +24,7 @@ import { mockMapLibreCalls, resetMockMapLibreCalls } from '@/test/maplibre-mock'
 import { setReducedMotionForTest } from '@/test/reanimated-mock';
 import { SAFE_AREA_METRICS } from '@/test/safe-area';
 
+import { COMPASS_MOUNTAINS_HINT, COMPASS_NORTH_HINT } from './components/map-compass';
 import { LOCATION_ZOOM } from './my-location';
 import { MapScreen } from './map-screen';
 
@@ -41,6 +44,22 @@ async function renderMapScreen() {
   );
 }
 
+function makeViewState(bearing: number, userInteraction = false): ViewStateChangeEvent {
+  return {
+    center: [76.9, 43.2],
+    zoom: 12,
+    bearing,
+    pitch: 0,
+    bounds: [76.8, 43.1, 77.0, 43.3],
+    animated: false,
+    userInteraction,
+  };
+}
+
+function compassRoot() {
+  return screen.getByTestId('map-compass-root', { includeHiddenElements: true });
+}
+
 beforeEach(() => {
   resetExpoLocationMock();
   resetLocalPostsFiles();
@@ -50,6 +69,7 @@ beforeEach(() => {
   setReducedMotionForTest(true);
   mockMapCanvasPropsRef.current = null;
   useMapUiStore.setState({ selectedId: null, exitingId: null, focusPostId: null });
+  useMapSettingsStore.getState().reset();
   useCreateMenuStore.getState().reset();
   useMapRadiusStore.getState().close();
   usePostFiltersStore.setState({ filters: DEFAULT_FILTERS });
@@ -143,5 +163,226 @@ describe('MapScreen my-location', () => {
 
     expect(ids).toContain(record.id);
     expect(ids).toContain('p1');
+  });
+});
+
+describe('MapScreen compass', () => {
+  it('starts hidden in the default north orientation', async () => {
+    await renderMapScreen();
+
+    expect(mockMapCanvasPropsRef.current?.initialBearing).toBe(0);
+    expect(compassRoot().props.accessibilityElementsHidden).toBe(true);
+  });
+
+  it('appears when the map is rotated and returns to north on tap', async () => {
+    await renderMapScreen();
+
+    await act(() => {
+      mockMapCanvasPropsRef.current?.onReady?.();
+      mockMapCanvasPropsRef.current?.onViewStateChanging?.(makeViewState(45, true));
+    });
+
+    const button = screen.getByTestId('map-compass');
+    expect(compassRoot().props.accessibilityElementsHidden).toBe(false);
+    expect(button.props.accessibilityHint).toBe(COMPASS_NORTH_HINT);
+
+    await fireEvent.press(button);
+
+    expect(getMockMapCamera()?.setStop).toHaveBeenCalledWith({
+      bearing: 0,
+      duration: 0,
+      easing: 'ease',
+    });
+    expect(compassRoot().props.accessibilityElementsHidden).toBe(true);
+  });
+
+  it('uses mountains-up as both initial bearing and reset target', async () => {
+    useMapSettingsStore.setState({ orientation: 'mountains', hydrated: true });
+    await renderMapScreen();
+
+    expect(mockMapCanvasPropsRef.current?.initialBearing).toBe(180);
+
+    await act(() => {
+      mockMapCanvasPropsRef.current?.onReady?.();
+      mockMapCanvasPropsRef.current?.onViewStateChanging?.(makeViewState(0, true));
+    });
+
+    const button = screen.getByTestId('map-compass');
+    expect(button.props.accessibilityHint).toBe(COMPASS_MOUNTAINS_HINT);
+
+    await fireEvent.press(button);
+
+    expect(getMockMapCamera()?.setStop).toHaveBeenCalledWith({
+      bearing: 180,
+      duration: 0,
+      easing: 'ease',
+    });
+    expect(compassRoot().props.accessibilityElementsHidden).toBe(true);
+  });
+
+  it('hides the compass once the user rotates back inside the tolerance', async () => {
+    await renderMapScreen();
+
+    await act(() => {
+      mockMapCanvasPropsRef.current?.onReady?.();
+      mockMapCanvasPropsRef.current?.onViewStateChanging?.(makeViewState(45, true));
+    });
+    expect(compassRoot().props.accessibilityElementsHidden).toBe(false);
+
+    await act(() => {
+      mockMapCanvasPropsRef.current?.onViewStateChanging?.(makeViewState(1.5, true));
+    });
+    expect(compassRoot().props.accessibilityElementsHidden).toBe(true);
+  });
+
+  it('turns the camera to the new default when orientation changes and keeps map state', async () => {
+    usePostFiltersStore.getState().setKind('lost');
+    useCreateMenuStore.getState().openMenu({ x: 100, y: 700, width: 52, height: 52 });
+    useMapUiStore.setState({ selectedId: 'p1' });
+    useMapRadiusStore.getState().openFromMap({ lng: 76.9551, lat: 43.2328 });
+    const radiusBefore = useMapRadiusStore.getState();
+    await renderMapScreen();
+
+    await act(() => {
+      mockMapCanvasPropsRef.current?.onReady?.();
+    });
+    await act(() => {
+      useMapSettingsStore.getState().setOrientation('mountains');
+    });
+
+    expect(getMockMapCamera()?.setStop).toHaveBeenCalledWith({
+      bearing: 180,
+      duration: 0,
+      easing: 'ease',
+    });
+    expect(compassRoot().props.accessibilityElementsHidden).toBe(true);
+    expect(usePostFiltersStore.getState().filters.kind).toBe('lost');
+    expect(useMapUiStore.getState().selectedId).toBe('p1');
+    expect(useMapRadiusStore.getState().active).toBe(true);
+    expect(useMapRadiusStore.getState().anchor).toEqual(radiusBefore.anchor);
+    expect(useMapRadiusStore.getState().radiusM).toBe(radiusBefore.radiusM);
+    expect(useCreateMenuStore.getState().open).toBe(true);
+    expect(screen.getByTestId('my-location-button')).toBeTruthy();
+  });
+
+  it('ignores repeated taps during reset and lets a new gesture cancel it', async () => {
+    jest.useFakeTimers();
+    setReducedMotionForTest(false);
+
+    try {
+      await renderMapScreen();
+      await act(() => {
+        mockMapCanvasPropsRef.current?.onReady?.();
+        mockMapCanvasPropsRef.current?.onViewStateChanging?.(makeViewState(45, true));
+      });
+
+      await fireEvent.press(screen.getByTestId('map-compass'));
+      await fireEvent.press(screen.getByTestId('map-compass'));
+      expect(getMockMapCamera()?.setStop).toHaveBeenCalledTimes(1);
+      expect(getMockMapCamera()?.setStop).toHaveBeenCalledWith({
+        bearing: 0,
+        duration: 220,
+        easing: 'ease',
+      });
+      expect(compassRoot().props.accessibilityElementsHidden).toBe(false);
+
+      await act(() => {
+        mockMapCanvasPropsRef.current?.onUserInteractionStart?.();
+        mockMapCanvasPropsRef.current?.onViewStateChanging?.(makeViewState(20, true));
+      });
+      await act(() => {
+        jest.advanceTimersByTime(500);
+      });
+
+      expect(compassRoot().props.accessibilityElementsHidden).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('finishes reset when the map reports the default bearing before the fallback timer', async () => {
+    jest.useFakeTimers();
+    setReducedMotionForTest(false);
+
+    try {
+      await renderMapScreen();
+      await act(() => {
+        mockMapCanvasPropsRef.current?.onReady?.();
+        mockMapCanvasPropsRef.current?.onViewStateChanging?.(makeViewState(45, true));
+      });
+
+      await fireEvent.press(screen.getByTestId('map-compass'));
+      expect(compassRoot().props.accessibilityElementsHidden).toBe(false);
+
+      await act(() => {
+        mockMapCanvasPropsRef.current?.onViewStateChanging?.(makeViewState(0, false));
+      });
+      expect(compassRoot().props.accessibilityElementsHidden).toBe(true);
+
+      await act(() => {
+        jest.advanceTimersByTime(500);
+        mockMapCanvasPropsRef.current?.onViewStateChanging?.(makeViewState(0, false));
+      });
+      expect(compassRoot().props.accessibilityElementsHidden).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('hides reset by fallback when the map never reports completion', async () => {
+    jest.useFakeTimers();
+    setReducedMotionForTest(false);
+
+    try {
+      await renderMapScreen();
+      await act(() => {
+        mockMapCanvasPropsRef.current?.onReady?.();
+        mockMapCanvasPropsRef.current?.onViewStateChanging?.(makeViewState(45, true));
+      });
+
+      await fireEvent.press(screen.getByTestId('map-compass'));
+      expect(compassRoot().props.accessibilityElementsHidden).toBe(false);
+
+      await act(() => {
+        jest.advanceTimersByTime(300);
+      });
+
+      expect(compassRoot().props.accessibilityElementsHidden).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('settles the reset when the camera throws while starting the animation', async () => {
+    await renderMapScreen();
+    await act(() => {
+      mockMapCanvasPropsRef.current?.onReady?.();
+      mockMapCanvasPropsRef.current?.onViewStateChanging?.(makeViewState(45, true));
+    });
+
+    const setStop = getMockMapCamera()?.setStop as unknown as jest.Mock;
+    setStop.mockImplementationOnce(() => {
+      throw new Error('camera is not ready');
+    });
+
+    await fireEvent.press(screen.getByTestId('map-compass'));
+
+    expect(compassRoot().props.accessibilityElementsHidden).toBe(true);
+  });
+
+  it('hides the compass when the map errors', async () => {
+    await renderMapScreen();
+
+    await act(() => {
+      mockMapCanvasPropsRef.current?.onReady?.();
+      mockMapCanvasPropsRef.current?.onViewStateChanging?.(makeViewState(45, true));
+    });
+    expect(compassRoot().props.accessibilityElementsHidden).toBe(false);
+
+    await act(() => {
+      mockMapCanvasPropsRef.current?.onError?.();
+    });
+
+    expect(compassRoot().props.accessibilityElementsHidden).toBe(true);
   });
 });

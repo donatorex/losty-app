@@ -1,5 +1,5 @@
 import { Images } from '@maplibre/maplibre-react-native';
-import type { CameraRef, MapRef, PressEvent } from '@maplibre/maplibre-react-native';
+import type { CameraRef, MapRef, PressEvent, ViewState } from '@maplibre/maplibre-react-native';
 import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -22,6 +22,7 @@ import { postsToFeatureCollection } from '@/features/posts/to-features';
 import { useVisiblePosts } from '@/features/posts/use-visible-posts';
 import { PostRemovalToast } from '@/features/profile/components/post-removal-toast';
 import { useCreateMenuStore } from '@/stores/create-menu';
+import { useMapSettingsStore } from '@/stores/map-settings';
 import { usePostFiltersStore } from '@/stores/post-filters';
 import { useMapRadiusStore } from '@/stores/map-radius';
 import { useMapUiStore } from '@/stores/map-ui';
@@ -33,12 +34,22 @@ import { RadiusHint } from './components/radius-hint';
 import { RadiusSlider } from './components/radius-slider';
 import { EmptyFiltersBanner } from './components/empty-filters-banner';
 import { FilterBar } from './components/filter-bar';
+import { MapCompass } from './components/map-compass';
 import { MyLocationButton } from './components/my-location-button';
 import { FilterSheet } from '@/features/posts/components/filter-sheet';
 import { UserLocationDot } from './layers/user-location-dot';
 import { PinsLayer } from './layers/pins-layer';
 import { RadiusLayer } from './layers/radius-layer';
 import { MapCanvas } from './map-canvas';
+import {
+  COMPASS_BUTTON_SIZE,
+  COMPASS_EDGE,
+  COMPASS_GAP,
+  compassNeedleRotation,
+  defaultBearingFor,
+  isAtDefaultBearing,
+  normalizeBearing,
+} from './compass';
 import {
   LOCATION_BUTTON_BOTTOM,
   LOCATION_BUTTON_EDGE,
@@ -53,6 +64,8 @@ import { useMyLocation } from './use-my-location';
 
 const EMPTY_POSTS: PostSummary[] = [];
 const MemoMapCanvas = memo(MapCanvas);
+const COMPASS_BOTTOM = LOCATION_BUTTON_BOTTOM + LOCATION_BUTTON_SIZE + COMPASS_GAP;
+const COMPASS_TRANSITION_FALLBACK_MS = motion.base + 80;
 
 export function MapScreen() {
   const insets = useSafeAreaInsets();
@@ -61,6 +74,17 @@ export function MapScreen() {
   const keepSelectionOnBlur = useRef(false);
   const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isFocused = useIsFocused();
+  const orientation = useMapSettingsStore((state) => state.orientation);
+  const defaultBearing = defaultBearingFor(orientation);
+  const [initialBearing] = useState(defaultBearing);
+  const defaultBearingRef = useRef(defaultBearing);
+  const appliedDefaultBearingRef = useRef(defaultBearing);
+  const currentBearingRef = useRef(defaultBearing);
+  const compassResetRef = useRef(false);
+  const compassProgrammaticRef = useRef(false);
+  const compassResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const compassVisibleRef = useRef(false);
+  const [compassVisible, setCompassVisible] = useState(false);
   const selectedId = useMapUiStore((state) => state.selectedId);
   const exitingId = useMapUiStore((state) => state.exitingId);
   const focusPostId = useMapUiStore((state) => state.focusPostId);
@@ -89,6 +113,144 @@ export function MapScreen() {
   const pendingFocusRef = useRef<string | null>(null);
   const reducedMotion = useReducedMotion();
   const cardLift = useSharedValue(0);
+  const compassSpin = useSharedValue(compassNeedleRotation(defaultBearing));
+
+  useEffect(() => {
+    defaultBearingRef.current = defaultBearing;
+  }, [defaultBearing]);
+
+  const setCompassVisibility = useCallback((visible: boolean) => {
+    if (compassVisibleRef.current === visible) return;
+    compassVisibleRef.current = visible;
+    setCompassVisible(visible);
+  }, []);
+
+  const finishCompassTransition = useCallback(
+    (targetBearing: number) => {
+      if (compassResetTimerRef.current) {
+        clearTimeout(compassResetTimerRef.current);
+        compassResetTimerRef.current = null;
+      }
+      compassResetRef.current = false;
+      compassProgrammaticRef.current = false;
+      currentBearingRef.current = targetBearing;
+      compassSpin.set(compassNeedleRotation(targetBearing));
+      setCompassVisibility(false);
+    },
+    [compassSpin, setCompassVisibility],
+  );
+
+  const animateCameraToBearing = useCallback(
+    (bearing: number): boolean => {
+      const camera = cameraRef.current;
+      if (!camera) return false;
+      try {
+        void camera
+          .setStop({
+            bearing,
+            duration: reducedMotion ? 0 : motion.base,
+            easing: 'ease',
+          })
+          .catch(() => undefined);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [reducedMotion],
+  );
+
+  const handleViewStateChange = useCallback(
+    (state: ViewState) => {
+      if (!Number.isFinite(state.bearing)) return;
+      const bearing = normalizeBearing(state.bearing);
+      currentBearingRef.current = bearing;
+      compassSpin.set(compassNeedleRotation(bearing));
+      if (compassResetRef.current || compassProgrammaticRef.current) {
+        const target = defaultBearingRef.current;
+        if (isAtDefaultBearing(bearing, target)) {
+          finishCompassTransition(target);
+        }
+        return;
+      }
+      setCompassVisibility(!isAtDefaultBearing(bearing, defaultBearingRef.current));
+    },
+    [compassSpin, finishCompassTransition, setCompassVisibility],
+  );
+
+  const resetCompass = useCallback(() => {
+    if (!mapReady || compassResetRef.current || compassProgrammaticRef.current) return;
+    const target = defaultBearingRef.current;
+    if (isAtDefaultBearing(currentBearingRef.current, target)) {
+      setCompassVisibility(false);
+      return;
+    }
+    compassResetRef.current = true;
+    if (!animateCameraToBearing(target) || reducedMotion) {
+      finishCompassTransition(target);
+      return;
+    }
+    compassResetTimerRef.current = setTimeout(() => {
+      compassResetTimerRef.current = null;
+      finishCompassTransition(target);
+    }, COMPASS_TRANSITION_FALLBACK_MS);
+  }, [
+    animateCameraToBearing,
+    finishCompassTransition,
+    mapReady,
+    reducedMotion,
+    setCompassVisibility,
+  ]);
+
+  const handleUserInteractionStart = useCallback(() => {
+    if (!compassResetRef.current && !compassProgrammaticRef.current) return;
+    if (compassResetTimerRef.current) {
+      clearTimeout(compassResetTimerRef.current);
+      compassResetTimerRef.current = null;
+    }
+    compassResetRef.current = false;
+    compassProgrammaticRef.current = false;
+  }, []);
+
+  useEffect(() => {
+    if (!mapReady) return;
+    if (appliedDefaultBearingRef.current === defaultBearing) return;
+    if (compassResetTimerRef.current) {
+      clearTimeout(compassResetTimerRef.current);
+      compassResetTimerRef.current = null;
+    }
+    compassResetRef.current = false;
+    compassProgrammaticRef.current = true;
+    appliedDefaultBearingRef.current = defaultBearing;
+    currentBearingRef.current = defaultBearing;
+    compassSpin.set(compassNeedleRotation(defaultBearing));
+    setCompassVisibility(false);
+    if (!animateCameraToBearing(defaultBearing) || reducedMotion) {
+      finishCompassTransition(defaultBearing);
+      return;
+    }
+    compassResetTimerRef.current = setTimeout(() => {
+      compassResetTimerRef.current = null;
+      finishCompassTransition(defaultBearing);
+    }, COMPASS_TRANSITION_FALLBACK_MS);
+  }, [
+    animateCameraToBearing,
+    compassSpin,
+    defaultBearing,
+    finishCompassTransition,
+    mapReady,
+    reducedMotion,
+    setCompassVisibility,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      if (compassResetTimerRef.current) {
+        clearTimeout(compassResetTimerRef.current);
+        compassResetTimerRef.current = null;
+      }
+    };
+  }, []);
   const handleLocationFound = useCallback(
     (location: MyLocationPosition) => {
       cameraRef.current?.easeTo({
@@ -106,6 +268,9 @@ export function MapScreen() {
     locate,
   } = useMyLocation({ active: isFocused, ready: mapReady, onLocated: handleLocationFound });
   const locationButtonStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: -cardLift.get() }],
+  }));
+  const compassLayerStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: -cardLift.get() }],
   }));
 
@@ -222,7 +387,16 @@ export function MapScreen() {
   }, [applyFocus, isFocused, mapReady, posts]);
 
   const handleMapReady = useCallback(() => setMapReady(true), []);
-  const handleMapError = useCallback(() => setMapReady(false), []);
+  const handleMapError = useCallback(() => {
+    if (compassResetTimerRef.current) {
+      clearTimeout(compassResetTimerRef.current);
+      compassResetTimerRef.current = null;
+    }
+    compassResetRef.current = false;
+    compassProgrammaticRef.current = false;
+    setMapReady(false);
+    setCompassVisibility(false);
+  }, [setCompassVisibility]);
 
   const fitRadius = useCallback(
     (anchor: [number, number], radius: number) => {
@@ -430,11 +604,15 @@ export function MapScreen() {
       <MemoMapCanvas
         cameraRef={cameraRef}
         mapRef={mapRef}
+        initialBearing={initialBearing}
         onError={handleMapError}
         onInteractionChange={handleInteractionChange}
         onLongPress={handleLongPress}
         onPress={handleMapPress}
         onReady={handleMapReady}
+        onUserInteractionStart={handleUserInteractionStart}
+        onViewStateChange={handleViewStateChange}
+        onViewStateChanging={handleViewStateChange}
       >
         {mapContent}
       </MemoMapCanvas>
@@ -463,6 +641,19 @@ export function MapScreen() {
           busy={locating}
           disabled={!mapReady || !isFocused}
           onPress={handleLocationPress}
+        />
+      </Animated.View>
+
+      <Animated.View
+        pointerEvents="box-none"
+        style={[styles.compassLayer, compassLayerStyle]}
+        testID="map-compass-layer"
+      >
+        <MapCompass
+          onPress={resetCompass}
+          orientation={orientation}
+          rotation={compassSpin}
+          visible={mapReady && isFocused && compassVisible}
         />
       </Animated.View>
 
@@ -517,6 +708,14 @@ const styles = StyleSheet.create({
     bottom: LOCATION_BUTTON_BOTTOM,
     width: LOCATION_BUTTON_SIZE,
     height: LOCATION_BUTTON_SIZE,
+    zIndex: 40,
+  },
+  compassLayer: {
+    position: 'absolute',
+    right: COMPASS_EDGE,
+    bottom: COMPASS_BOTTOM,
+    width: COMPASS_BUTTON_SIZE,
+    height: COMPASS_BUTTON_SIZE,
     zIndex: 40,
   },
 });

@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 
-import { SettingsComingSoonScreen } from '@/features/settings/settings-coming-soon-screen';
+import { SettingsScreen } from '@/features/settings/settings-screen';
 
 export default function SettingsRoute() {
   const router = useRouter();
@@ -13,5 +13,5 @@ export default function SettingsRoute() {
     router.replace('/profile');
   };
 
-  return <SettingsComingSoonScreen onBack={goBack} />;
+  return <SettingsScreen onBack={goBack} />;
 }

@@ -28,11 +28,14 @@ type MapCanvasProps = {
   mapRef?: Ref<MapRef>;
   initialCenter?: [number, number];
   initialZoom?: number;
+  initialBearing?: number;
   onFrame?: () => void;
   onInteractionChange?: (active: boolean) => void;
   onLongPress?: (event: NativeSyntheticEvent<PressEvent>) => void;
   onPress?: (event: NativeSyntheticEvent<PressEvent>) => void;
   onViewStateChange?: (state: ViewState) => void;
+  onViewStateChanging?: (state: ViewStateChangeEvent) => void;
+  onUserInteractionStart?: () => void;
   onReady?: () => void;
   onError?: () => void;
 };
@@ -43,11 +46,14 @@ export function MapCanvas({
   mapRef,
   initialCenter = ALMATY_CENTER,
   initialZoom = ALMATY_ZOOM,
+  initialBearing = 0,
   onFrame,
   onInteractionChange,
   onLongPress,
   onPress,
   onViewStateChange,
+  onViewStateChanging,
+  onUserInteractionStart,
   onReady,
   onError,
 }: MapCanvasProps) {
@@ -60,9 +66,22 @@ export function MapCanvas({
     }
   }, [hasKey, onError, status]);
 
-  const handleRegionWillChange = useCallback(() => {
-    onInteractionChange?.(true);
-  }, [onInteractionChange]);
+  const handleRegionWillChange = useCallback(
+    (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
+      onInteractionChange?.(true);
+      if (event.nativeEvent.userInteraction) {
+        onUserInteractionStart?.();
+      }
+    },
+    [onInteractionChange, onUserInteractionStart],
+  );
+
+  const handleRegionChanging = useCallback(
+    (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
+      onViewStateChanging?.(event.nativeEvent);
+    },
+    [onViewStateChanging],
+  );
 
   const handleRegionChange = useCallback(
     (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
@@ -106,11 +125,12 @@ export function MapCanvas({
         onDidFailLoadingMap={() => setStatus('error')}
         onDidFinishRenderingFrame={onFrame}
         onRegionWillChange={handleRegionWillChange}
+        onRegionIsChanging={onViewStateChanging ? handleRegionChanging : undefined}
         onRegionDidChange={handleRegionChange}
       >
         <Camera
           ref={cameraRef}
-          initialViewState={{ center: initialCenter, zoom: initialZoom }}
+          initialViewState={{ center: initialCenter, zoom: initialZoom, bearing: initialBearing }}
           maxBounds={ALMATY_MAX_BOUNDS}
           minZoom={9}
           maxZoom={18}

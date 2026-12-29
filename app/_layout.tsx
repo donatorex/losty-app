@@ -7,18 +7,23 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { useMapSettingsStore } from '@/stores/map-settings';
 import { useMyPostsStore } from '@/stores/my-posts';
 import { colors } from '@/theme/tokens';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 export default function RootLayout() {
-  const hydrate = useMyPostsStore((state) => state.hydrate);
-  const hydrated = useMyPostsStore((state) => state.hydrated);
+  const hydratePosts = useMyPostsStore((state) => state.hydrate);
+  const postsHydrated = useMyPostsStore((state) => state.hydrated);
+  const hydrateSettings = useMapSettingsStore((state) => state.hydrate);
+  const settingsHydrated = useMapSettingsStore((state) => state.hydrated);
+  const hydrated = postsHydrated && settingsHydrated;
 
   useEffect(() => {
-    void hydrate();
-  }, [hydrate]);
+    void hydratePosts();
+    void hydrateSettings();
+  }, [hydratePosts, hydrateSettings]);
 
   useEffect(() => {
     if (hydrated) {
