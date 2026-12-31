@@ -58,8 +58,8 @@ describe('FoundOptionalStep', () => {
     expect(screen.getByText('Особые приметы')).toBeTruthy();
     expect(screen.getByText('Микрочип')).toBeTruthy();
     expect(screen.getByText('Описание')).toBeTruthy();
-    expect(screen.getByText('3/500')).toBeTruthy();
-    expect(screen.getByText('4/2000')).toBeTruthy();
+    expect(screen.getByText('3/100')).toBeTruthy();
+    expect(screen.getByText('4/500')).toBeTruthy();
     expect(screen.getByPlaceholderText('Ошейник, окрас лап, поведение')).toBeTruthy();
     expect(screen.getByPlaceholderText('Номер чипа')).toBeTruthy();
     expect(screen.getByPlaceholderText('Что важно знать о животном')).toBeTruthy();
@@ -145,9 +145,16 @@ describe('FoundOptionalStep', () => {
     expect(props.onChangeMicrochip).toHaveBeenCalledWith('1234567890');
     expect(props.onChangeDescription).toHaveBeenCalledWith('спокойный');
 
-    expect(screen.getByLabelText('Особые приметы').props.maxLength).toBe(500);
+    expect(screen.getByLabelText('Особые приметы').props.maxLength).toBe(100);
     expect(screen.getByLabelText('Микрочип').props.maxLength).toBe(40);
-    expect(screen.getByLabelText('Описание').props.maxLength).toBe(2000);
+    expect(screen.getByLabelText('Описание').props.maxLength).toBe(500);
+  });
+
+  it('shows counters at the limits', async () => {
+    await renderStep({ marks: 'м'.repeat(100), description: 'о'.repeat(500) });
+
+    expect(screen.getByTestId('found-optional-marks-counter').props.children).toBe('100/100');
+    expect(screen.getByTestId('found-optional-description-counter').props.children).toBe('500/500');
   });
 
   it('disables the breed picker modal animation with Reduce Motion', async () => {

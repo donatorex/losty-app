@@ -81,7 +81,24 @@ describe('validateFoundStep', () => {
       ),
     ).toEqual({
       field: 'contacts',
-      message: 'Проверьте Telegram: нужно от 2 до 40 символов',
+      message: 'Проверьте Telegram: нужно от 2 до 32 символов',
+    });
+    expect(
+      validateFoundStep(
+        'contacts',
+        makeState({ contacts: { phone: '', whatsapp: '', telegram: `@${'a'.repeat(32)}` } }),
+        NOW,
+      ),
+    ).toBeNull();
+    expect(
+      validateFoundStep(
+        'contacts',
+        makeState({ contacts: { phone: '', whatsapp: '', telegram: `@${'a'.repeat(33)}` } }),
+        NOW,
+      ),
+    ).toEqual({
+      field: 'contacts',
+      message: 'Проверьте Telegram: нужно от 2 до 32 символов',
     });
     expect(
       validateFoundStep(

@@ -1,3 +1,5 @@
+import { MAX_DESCRIPTION, MAX_MARKS, MAX_PET_NAME } from '@/features/create/form-model';
+import { MAX_TELEGRAM_LENGTH } from '@/features/create/telegram';
 import { DEMO_ME } from '@/features/profile/demo-user';
 
 import type { PostContacts, PostDetail } from './post-detail';
@@ -44,17 +46,66 @@ export function createLocalPostId(now: number = Date.now()): string {
   return `local-${now.toString(36)}-${random}`;
 }
 
+type TruncateResult<T> = {
+  value: T;
+  truncated: boolean;
+};
+
+function truncateString(value: string, maxLength: number): TruncateResult<string> {
+  if (value.length > maxLength) {
+    return { value: value.slice(0, maxLength), truncated: true };
+  }
+  return { value, truncated: false };
+}
+
+function truncateOptionalString(
+  value: string | null,
+  maxLength: number,
+): TruncateResult<string | null> {
+  if (value === null) return { value, truncated: false };
+  return truncateString(value, maxLength);
+}
+
+function normalizeLocalPostRecord(record: LocalPostRecord): TruncateResult<LocalPostRecord> {
+  const petName = truncateOptionalString(record.petName, MAX_PET_NAME);
+  const marks = truncateOptionalString(record.marks, MAX_MARKS);
+  const description = truncateString(record.description, MAX_DESCRIPTION);
+  const telegram =
+    record.contacts.telegram === undefined
+      ? { value: undefined, truncated: false }
+      : truncateString(record.contacts.telegram, MAX_TELEGRAM_LENGTH);
+
+  const truncated =
+    petName.truncated || marks.truncated || description.truncated || telegram.truncated;
+  if (!truncated) return { value: record, truncated: false };
+
+  return {
+    value: {
+      ...record,
+      petName: petName.value,
+      marks: marks.value,
+      description: description.value,
+      contacts:
+        telegram.truncated && telegram.value !== undefined
+          ? { ...record.contacts, telegram: telegram.value }
+          : record.contacts,
+    },
+    truncated: true,
+  };
+}
+
 export function createLocalPostRecord(
   draft: LocalPostDraft,
   meta: { id: string; createdAt: string; photoFiles: string[] },
 ): LocalPostRecord {
   const { photoUris: _photoUris, ...rest } = draft;
-  return {
+  const record: LocalPostRecord = {
     ...rest,
     id: meta.id,
     createdAt: meta.createdAt,
     photoFiles: meta.photoFiles,
   };
+  return normalizeLocalPostRecord(record).value;
 }
 
 export function localPostRecordToDetail(
@@ -204,6 +255,7 @@ function parseLocalPostRecord(value: unknown): LocalPostRecord | null {
 export type ParseLocalPostsResult = {
   records: LocalPostRecord[];
   corrupted: boolean;
+  truncated: boolean;
 };
 
 export function parseLocalPostsFileResult(raw: string): ParseLocalPostsResult {
@@ -212,25 +264,28 @@ export function parseLocalPostsFileResult(raw: string): ParseLocalPostsResult {
   try {
     data = JSON.parse(raw);
   } catch {
-    return { records: [], corrupted: true };
+    return { records: [], corrupted: true, truncated: false };
   }
 
   if (!isObject(data) || data.version !== LOCAL_POSTS_VERSION || !Array.isArray(data.posts)) {
-    return { records: [], corrupted: true };
+    return { records: [], corrupted: true, truncated: false };
   }
 
   const records: LocalPostRecord[] = [];
   let skipped = false;
+  let truncated = false;
   for (const item of data.posts) {
     const record = parseLocalPostRecord(item);
     if (record) {
-      records.push(record);
+      const normalized = normalizeLocalPostRecord(record);
+      if (normalized.truncated) truncated = true;
+      records.push(normalized.value);
     } else {
       skipped = true;
     }
   }
 
-  return { records, corrupted: skipped };
+  return { records, corrupted: skipped, truncated };
 }
 
 export function parseLocalPostsFile(raw: string): LocalPostRecord[] {

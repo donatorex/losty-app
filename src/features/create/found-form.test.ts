@@ -45,8 +45,8 @@ describe('found wizard constants', () => {
 
   it('exposes the shared field limits', () => {
     expect(MAX_PHOTOS).toBe(5);
-    expect(MAX_MARKS).toBe(500);
-    expect(MAX_DESCRIPTION).toBe(2000);
+    expect(MAX_MARKS).toBe(100);
+    expect(MAX_DESCRIPTION).toBe(500);
     expect(MAX_MICROCHIP).toBe(40);
     expect(MAX_COLORS).toBe(3);
   });
@@ -214,13 +214,36 @@ describe('foundFormReducer fields', () => {
 
   it('slices text fields to their limits', () => {
     let state = createInitialFoundForm(NOW);
-    state = foundFormReducer(state, { type: 'setMarks', value: 'м'.repeat(600) });
-    state = foundFormReducer(state, { type: 'setDescription', value: 'о'.repeat(2100) });
+    state = foundFormReducer(state, { type: 'setMarks', value: 'м'.repeat(110) });
+    state = foundFormReducer(state, { type: 'setDescription', value: 'о'.repeat(510) });
     state = foundFormReducer(state, { type: 'setMicrochip', value: '1'.repeat(60) });
 
     expect(state.marks).toHaveLength(MAX_MARKS);
     expect(state.description).toHaveLength(MAX_DESCRIPTION);
     expect(state.microchip).toHaveLength(MAX_MICROCHIP);
+  });
+
+  it('keeps marks and description at the limit and drops one extra character', () => {
+    const marks = 'м'.repeat(100);
+    const description = 'о'.repeat(500);
+
+    expect(
+      foundFormReducer(createInitialFoundForm(NOW), { type: 'setMarks', value: marks }).marks,
+    ).toBe(marks);
+    expect(
+      foundFormReducer(createInitialFoundForm(NOW), { type: 'setMarks', value: `${marks}м` }).marks,
+    ).toBe(marks);
+
+    expect(
+      foundFormReducer(createInitialFoundForm(NOW), { type: 'setDescription', value: description })
+        .description,
+    ).toBe(description);
+    expect(
+      foundFormReducer(createInitialFoundForm(NOW), {
+        type: 'setDescription',
+        value: `${description}о`,
+      }).description,
+    ).toBe(description);
   });
 });
 

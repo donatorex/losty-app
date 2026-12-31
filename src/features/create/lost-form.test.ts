@@ -52,14 +52,14 @@ describe('lost wizard constants', () => {
 
   it('exposes the field limits', () => {
     expect(MAX_PHOTOS).toBe(5);
-    expect(MAX_PET_NAME).toBe(40);
-    expect(MAX_MARKS).toBe(500);
-    expect(MAX_DESCRIPTION).toBe(2000);
+    expect(MAX_PET_NAME).toBe(27);
+    expect(MAX_MARKS).toBe(100);
+    expect(MAX_DESCRIPTION).toBe(500);
     expect(MAX_MICROCHIP).toBe(40);
     expect(MAX_REWARD_DIGITS).toBe(9);
     expect(MAX_COLORS).toBe(3);
     expect(MIN_TELEGRAM_LENGTH).toBe(2);
-    expect(MAX_TELEGRAM_LENGTH).toBe(40);
+    expect(MAX_TELEGRAM_LENGTH).toBe(32);
   });
 });
 
@@ -316,9 +316,9 @@ describe('lostFormReducer fields', () => {
 
   it('slices text fields to their limits', () => {
     let state = createInitialLostForm(NOW);
-    state = lostFormReducer(state, { type: 'setPetName', value: 'а'.repeat(60) });
-    state = lostFormReducer(state, { type: 'setMarks', value: 'м'.repeat(600) });
-    state = lostFormReducer(state, { type: 'setDescription', value: 'о'.repeat(2100) });
+    state = lostFormReducer(state, { type: 'setPetName', value: 'а'.repeat(30) });
+    state = lostFormReducer(state, { type: 'setMarks', value: 'м'.repeat(110) });
+    state = lostFormReducer(state, { type: 'setDescription', value: 'о'.repeat(510) });
     state = lostFormReducer(state, { type: 'setMicrochip', value: '1'.repeat(60) });
 
     expect(state.petName).toHaveLength(MAX_PET_NAME);
@@ -331,6 +331,43 @@ describe('lostFormReducer fields', () => {
       value: 'Бусинка',
     });
     expect(short.petName).toBe('Бусинка');
+  });
+
+  it('keeps pet name, marks and description at the limit and drops one extra character', () => {
+    const petName = 'а'.repeat(27);
+    const marks = 'м'.repeat(100);
+    const description = 'о'.repeat(500);
+
+    const atLimit = lostFormReducer(createInitialLostForm(NOW), {
+      type: 'setPetName',
+      value: petName,
+    });
+    expect(atLimit.petName).toBe(petName);
+    expect(
+      lostFormReducer(createInitialLostForm(NOW), { type: 'setPetName', value: `${petName}я` })
+        .petName,
+    ).toBe(petName);
+
+    const marksAtLimit = lostFormReducer(createInitialLostForm(NOW), {
+      type: 'setMarks',
+      value: marks,
+    });
+    expect(marksAtLimit.marks).toBe(marks);
+    expect(
+      lostFormReducer(createInitialLostForm(NOW), { type: 'setMarks', value: `${marks}м` }).marks,
+    ).toBe(marks);
+
+    const descriptionAtLimit = lostFormReducer(createInitialLostForm(NOW), {
+      type: 'setDescription',
+      value: description,
+    });
+    expect(descriptionAtLimit.description).toBe(description);
+    expect(
+      lostFormReducer(createInitialLostForm(NOW), {
+        type: 'setDescription',
+        value: `${description}о`,
+      }).description,
+    ).toBe(description);
   });
 
   it('formats reward by thousands groups without decimals', () => {
@@ -460,7 +497,7 @@ describe('lostFormReducer contacts', () => {
   });
 
   it('keeps a long Telegram value so validation can reject it on publish', () => {
-    const longTelegram = `@${'a'.repeat(41)}`;
+    const longTelegram = `@${'a'.repeat(33)}`;
     const state = lostFormReducer(createInitialLostForm(NOW), {
       type: 'setContact',
       field: 'telegram',

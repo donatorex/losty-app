@@ -22,8 +22,9 @@ export type CreateFormContacts = {
 };
 
 export const MAX_PHOTOS = 5;
-export const MAX_MARKS = 500;
-export const MAX_DESCRIPTION = 2000;
+export const MAX_PET_NAME = 27;
+export const MAX_MARKS = 100;
+export const MAX_DESCRIPTION = 500;
 export const MAX_MICROCHIP = 40;
 export const MAX_COLORS = 3;
 

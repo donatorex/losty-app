@@ -1,5 +1,5 @@
 export const MIN_TELEGRAM_LENGTH = 2;
-export const MAX_TELEGRAM_LENGTH = 40;
+export const MAX_TELEGRAM_LENGTH = 32;
 
 const TELEGRAM_USERNAME_PATTERN = /^[A-Za-z0-9_]+$/;
 

@@ -53,7 +53,19 @@ describe('validateTelegram', () => {
     expect(validateTelegram('@')).toBe('length');
     expect(validateTelegram('@@@')).toBe('length');
     expect(validateTelegram('@a')).toBe('length');
-    expect(validateTelegram(`@${'a'.repeat(41)}`)).toBe('length');
+    expect(validateTelegram(`@${'a'.repeat(33)}`)).toBe('length');
+  });
+
+  it('enforces a 2 to 32 character username without counting @', () => {
+    expect(validateTelegram('')).toBeNull();
+    expect(validateTelegram('a')).toBe('length');
+    expect(validateTelegram('@a')).toBe('length');
+    expect(validateTelegram('ab')).toBeNull();
+    expect(validateTelegram('@ab')).toBeNull();
+    expect(validateTelegram('a'.repeat(32))).toBeNull();
+    expect(validateTelegram(`@${'a'.repeat(32)}`)).toBeNull();
+    expect(validateTelegram('a'.repeat(33))).toBe('length');
+    expect(validateTelegram(`@${'a'.repeat(33)}`)).toBe('length');
   });
 });
 
@@ -63,7 +75,7 @@ describe('isValidTelegram', () => {
     expect(isValidTelegram('   ')).toBe(true);
   });
 
-  it('requires a 2 to 40 character username without a leading @ for non-empty values', () => {
+  it('requires a 2 to 32 character username without a leading @ for non-empty values', () => {
     expect(isValidTelegram('@')).toBe(false);
     expect(isValidTelegram('@@@')).toBe(false);
     expect(isValidTelegram('a')).toBe(false);
@@ -73,10 +85,10 @@ describe('isValidTelegram', () => {
     expect(isValidTelegram('@aigul_k')).toBe(true);
     expect(isValidTelegram(' @a ')).toBe(false);
     expect(isValidTelegram(' @ab ')).toBe(true);
-    expect(isValidTelegram(`@${'a'.repeat(40)}`)).toBe(true);
-    expect(isValidTelegram(`@${'a'.repeat(41)}`)).toBe(false);
-    expect(isValidTelegram('a'.repeat(40))).toBe(true);
-    expect(isValidTelegram('a'.repeat(41))).toBe(false);
+    expect(isValidTelegram(`@${'a'.repeat(32)}`)).toBe(true);
+    expect(isValidTelegram(`@${'a'.repeat(33)}`)).toBe(false);
+    expect(isValidTelegram('a'.repeat(32))).toBe(true);
+    expect(isValidTelegram('a'.repeat(33))).toBe(false);
   });
 
   it('accepts only English letters, digits and underscore', () => {

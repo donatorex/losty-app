@@ -7,6 +7,7 @@ import {
   MAX_DESCRIPTION,
   MAX_MARKS,
   MAX_MICROCHIP,
+  MAX_PET_NAME,
   MAX_PHOTOS,
   removePhotoFromList,
   reorderPhotoList,
@@ -21,7 +22,15 @@ import type {
 } from '@/features/create/form-model';
 
 export { MAX_TELEGRAM_LENGTH, MIN_TELEGRAM_LENGTH } from '@/features/create/telegram';
-export { MAX_COLORS, MAX_DESCRIPTION, MAX_MARKS, MAX_MICROCHIP, MAX_PHOTOS, toggleColorId };
+export {
+  MAX_COLORS,
+  MAX_DESCRIPTION,
+  MAX_MARKS,
+  MAX_MICROCHIP,
+  MAX_PET_NAME,
+  MAX_PHOTOS,
+  toggleColorId,
+};
 
 export type LostWizardStep =
   'species' | 'photos' | 'map' | 'petName' | 'required' | 'optional' | 'contacts';
@@ -58,7 +67,6 @@ export type LostFormState = {
   contacts: LostFormContacts;
 };
 
-export const MAX_PET_NAME = 40;
 export const MAX_REWARD_DIGITS = 9;
 
 export const LOST_DEMO_CONTACTS = DEMO_CONTACTS;

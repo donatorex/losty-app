@@ -11,6 +11,19 @@ import {
 import { resolveLocalPostPhotoUri } from './local-posts-storage';
 import { makeTestDraft, makeTestRecord, resetLocalPostsFiles } from '@/test/local-posts';
 
+function makeLongRecord(id = 'local-1') {
+  return makeTestRecord(id, {
+    petName: 'п'.repeat(30),
+    marks: 'м'.repeat(120),
+    description: 'о'.repeat(600),
+    contacts: {
+      phone: '+7 (777) 123-45-67',
+      whatsapp: '77771234567',
+      telegram: 't'.repeat(35),
+    },
+  });
+}
+
 describe('local posts domain', () => {
   beforeEach(() => {
     resetLocalPostsFiles();
@@ -26,9 +39,14 @@ describe('local posts domain', () => {
 
   it('serializes and parses posts file', () => {
     const record = makeTestRecord();
-    const parsed = parseLocalPostsFile(serializeLocalPostsFile([record]));
+    const raw = serializeLocalPostsFile([record]);
 
-    expect(parsed).toEqual([record]);
+    expect(parseLocalPostsFile(raw)).toEqual([record]);
+    expect(parseLocalPostsFileResult(raw)).toEqual({
+      records: [record],
+      corrupted: false,
+      truncated: false,
+    });
   });
 
   it('returns an empty list for broken or foreign payloads', () => {
@@ -48,6 +66,116 @@ describe('local posts domain', () => {
     expect(parseLocalPostsFileResult(payload)).toEqual({
       records: [record],
       corrupted: true,
+      truncated: false,
+    });
+  });
+
+  it('truncates legacy values when parsing and reports truncation', () => {
+    const record = makeLongRecord();
+    const result = parseLocalPostsFileResult(serializeLocalPostsFile([record]));
+
+    expect(result).toEqual({
+      records: [
+        {
+          ...record,
+          petName: 'п'.repeat(27),
+          marks: 'м'.repeat(100),
+          description: 'о'.repeat(500),
+          contacts: {
+            phone: '+7 (777) 123-45-67',
+            whatsapp: '77771234567',
+            telegram: 't'.repeat(32),
+          },
+        },
+      ],
+      corrupted: false,
+      truncated: true,
+    });
+    expect(result.records[0]?.petName).toBe('п'.repeat(27));
+    expect(result.records[0]?.petName).not.toContain('…');
+  });
+
+  it('keeps null, empty and missing values unchanged while parsing', () => {
+    const nullRecord = makeTestRecord('local-null', {
+      petName: null,
+      marks: null,
+      description: '',
+      contacts: { phone: '+7 (777) 123-45-67' },
+    });
+    const emptyRecord = makeTestRecord('local-empty', {
+      petName: '',
+      marks: '',
+      description: '',
+      contacts: { telegram: '' },
+    });
+    const result = parseLocalPostsFileResult(serializeLocalPostsFile([nullRecord, emptyRecord]));
+
+    expect(result).toEqual({
+      records: [nullRecord, emptyRecord],
+      corrupted: false,
+      truncated: false,
+    });
+  });
+
+  it('does not truncate values exactly at the limits', () => {
+    const record = makeTestRecord('local-boundary', {
+      petName: 'п'.repeat(27),
+      marks: 'м'.repeat(100),
+      description: 'о'.repeat(500),
+      contacts: { telegram: 't'.repeat(32) },
+    });
+    const result = parseLocalPostsFileResult(serializeLocalPostsFile([record]));
+
+    expect(result).toEqual({
+      records: [record],
+      corrupted: false,
+      truncated: false,
+    });
+  });
+
+  it('keeps corrupted separate from truncation when records are mixed', () => {
+    const record = makeLongRecord();
+    const payload = JSON.stringify({
+      version: 1,
+      posts: [record, { ...record, id: 123 }],
+    });
+    const result = parseLocalPostsFileResult(payload);
+
+    expect(result.corrupted).toBe(true);
+    expect(result.truncated).toBe(true);
+    expect(result.records).toHaveLength(1);
+    expect(result.records[0]?.petName).toBe('п'.repeat(27));
+  });
+
+  it('truncates oversized values in new local records', () => {
+    const draft = makeTestDraft({
+      petName: 'п'.repeat(30),
+      marks: 'м'.repeat(120),
+      description: 'о'.repeat(600),
+      contacts: {
+        phone: '+7 (777) 123-45-67',
+        whatsapp: '77771234567',
+        telegram: 't'.repeat(35),
+      },
+    });
+    const record = createLocalPostRecord(draft, {
+      id: 'local-1',
+      createdAt: '2026-12-28T10:00:00.000Z',
+      photoFiles: ['photo-0.jpg'],
+    });
+
+    expect(record).toMatchObject({
+      id: 'local-1',
+      createdAt: '2026-12-28T10:00:00.000Z',
+      photoFiles: ['photo-0.jpg'],
+      petName: 'п'.repeat(27),
+      marks: 'м'.repeat(100),
+      description: 'о'.repeat(500),
+      contacts: {
+        phone: '+7 (777) 123-45-67',
+        whatsapp: '77771234567',
+        telegram: 't'.repeat(32),
+      },
     });
   });
 

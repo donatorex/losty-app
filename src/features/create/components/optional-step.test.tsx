@@ -54,9 +54,9 @@ describe('OptionalStep', () => {
     const reward = screen.getByLabelText('Вознаграждение (по желанию)');
 
     expect(marks.props.multiline).toBe(true);
-    expect(marks.props.maxLength).toBe(500);
+    expect(marks.props.maxLength).toBe(100);
     expect(description.props.multiline).toBe(true);
-    expect(description.props.maxLength).toBe(2000);
+    expect(description.props.maxLength).toBe(500);
     expect(microchip.props.maxLength).toBe(40);
     expect(microchip.props.keyboardType).toBe('number-pad');
     expect(reward.props.maxLength).toBe(11);
@@ -73,16 +73,26 @@ describe('OptionalStep', () => {
       description: 'Очень ласковая',
     });
 
-    expect(screen.getByTestId('optional-marks-counter').props.children).toBe('11/500');
-    expect(screen.getByTestId('optional-description-counter').props.children).toBe('14/2000');
+    expect(screen.getByTestId('optional-marks-counter').props.children).toBe('11/100');
+    expect(screen.getByTestId('optional-description-counter').props.children).toBe('14/500');
   });
 
   it('shows zero counters for empty fields and formats reward in groups', async () => {
     await renderStep({ reward: '123456789' });
 
-    expect(screen.getByTestId('optional-marks-counter').props.children).toBe('0/500');
-    expect(screen.getByTestId('optional-description-counter').props.children).toBe('0/2000');
+    expect(screen.getByTestId('optional-marks-counter').props.children).toBe('0/100');
+    expect(screen.getByTestId('optional-description-counter').props.children).toBe('0/500');
     expect(screen.getByLabelText('Вознаграждение (по желанию)').props.value).toBe('123 456 789');
+  });
+
+  it('shows counters at the limits', async () => {
+    await renderStep({
+      marks: 'м'.repeat(100),
+      description: 'о'.repeat(500),
+    });
+
+    expect(screen.getByTestId('optional-marks-counter').props.children).toBe('100/100');
+    expect(screen.getByTestId('optional-description-counter').props.children).toBe('500/500');
   });
 
   it('renders empty values', async () => {

@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { Directory, File, Paths } from 'expo-file-system';
 
+import { serializeLocalPostsFile } from '@/features/posts/local-posts';
 import * as localPostsStorage from '@/features/posts/local-posts-storage';
 import {
   loadLocalPostRecords,
   resolveLocalPostPhotoUri,
 } from '@/features/posts/local-posts-storage';
-import { makeTestDraft, resetLocalPostsFiles } from '@/test/local-posts';
+import { makeTestDraft, makeTestRecord, resetLocalPostsFiles } from '@/test/local-posts';
 import { useMyPostsStore } from './my-posts';
 
 function postDirectory(id: string): Directory {
@@ -167,6 +168,42 @@ describe('useMyPostsStore', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it('hydrates legacy records truncated and preserves their photos', async () => {
+    const record = makeTestRecord('local-1', {
+      petName: 'п'.repeat(30),
+      marks: 'м'.repeat(110),
+      description: 'о'.repeat(510),
+      contacts: {
+        phone: '+7 (777) 123-45-67',
+        whatsapp: '77771234567',
+        telegram: 't'.repeat(35),
+      },
+    });
+    const root = new Directory(Paths.document, 'losty');
+    root.create({ intermediates: true, idempotent: true });
+    const index = new File(root, 'posts.json');
+    index.create({ overwrite: true });
+    index.writeSync(serializeLocalPostsFile([record]));
+    const postDir = postDirectory('local-1');
+    postDir.create({ intermediates: true, idempotent: true });
+    const photo = new File(postDir, 'photo-0.jpg');
+    photo.create({ overwrite: true });
+    photo.writeSync('mock-photo');
+
+    await useMyPostsStore.getState().hydrate();
+
+    expect(useMyPostsStore.getState().hydrated).toBe(true);
+    expect(useMyPostsStore.getState().records[0]).toMatchObject({
+      id: 'local-1',
+      petName: 'п'.repeat(27),
+      marks: 'м'.repeat(100),
+      description: 'о'.repeat(500),
+      contacts: { telegram: 't'.repeat(32) },
+    });
+    expect(photo.exists).toBe(true);
+    expect(index.textSync()).not.toContain('п'.repeat(28));
   });
 
   it('hydrates an empty list but preserves photos when the index is corrupted', async () => {

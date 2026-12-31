@@ -16,7 +16,7 @@ describe('PetNameStep', () => {
     const input = screen.getByLabelText('Кличка');
 
     expect(input.props.placeholder).toBe('Например, Бусинка');
-    expect(input.props.maxLength).toBe(40);
+    expect(input.props.maxLength).toBe(27);
     expect(input.props.rejectResponderTermination).toBe(false);
     expect(input.props.value).toBe('');
     expect(screen.queryByTestId('field-error')).toBeNull();

@@ -1,7 +1,11 @@
 import type { LostFormContacts, LostFormState, LostWizardStep } from '@/features/create/lost-form';
 import { validateEventTime } from '@/features/create/date-time';
 import { isCompletePhone } from '@/features/create/phone';
-import { validateTelegram } from '@/features/create/telegram';
+import {
+  MAX_TELEGRAM_LENGTH,
+  MIN_TELEGRAM_LENGTH,
+  validateTelegram,
+} from '@/features/create/telegram';
 
 export type LostFieldErrorField =
   'species' | 'photos' | 'petName' | 'breed' | 'sex' | 'colors' | 'time' | 'contacts';
@@ -20,7 +24,7 @@ const MESSAGES = {
   colors: 'Выберите хотя бы один окрас',
   phone: 'Введите телефон полностью: +7 (777) 000-00-00',
   whatsapp: 'Введите номер WhatsApp полностью: +7 (777) 000-00-00',
-  telegram: 'Проверьте Telegram: нужно от 2 до 40 символов',
+  telegram: `Проверьте Telegram: нужно от ${MIN_TELEGRAM_LENGTH} до ${MAX_TELEGRAM_LENGTH} символов`,
   telegramInvalid: 'Некорректный username Telegram',
 } as const;
 

@@ -40,6 +40,14 @@ export function resolveLocalPostPhotoUri(postId: string, fileName: string): stri
   return new File(getPostsDirectory(), postId, fileName).uri;
 }
 
+function rewriteLoadedRecords(records: LocalPostRecord[]): void {
+  try {
+    saveLocalPostRecords(records);
+  } catch {
+    // Keep the truncated records in memory; the next load retries the rewrite.
+  }
+}
+
 export function loadLocalPostRecordsWithStatus(): LocalPostsLoadResult {
   const index = getIndexFile();
   if (!index.exists) {
@@ -56,12 +64,17 @@ export function loadLocalPostRecordsWithStatus(): LocalPostsLoadResult {
         }
         return { records: [], corrupted: false };
       }
+      let moved = false;
       try {
         temp.moveSync(index, { overwrite: true });
+        moved = true;
       } catch {
         // The valid temp file can be recovered again on the next launch.
       }
-      return result;
+      if (moved && result.truncated) {
+        rewriteLoadedRecords(result.records);
+      }
+      return { records: result.records, corrupted: false };
     } catch {
       try {
         if (temp.exists) temp.delete();
@@ -73,7 +86,11 @@ export function loadLocalPostRecordsWithStatus(): LocalPostsLoadResult {
   }
 
   try {
-    return parseLocalPostsFileResult(index.textSync());
+    const result = parseLocalPostsFileResult(index.textSync());
+    if (!result.corrupted && result.truncated) {
+      rewriteLoadedRecords(result.records);
+    }
+    return { records: result.records, corrupted: result.corrupted };
   } catch {
     return { records: [], corrupted: true };
   }

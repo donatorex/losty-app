@@ -2,7 +2,6 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 grant usage on schema extensions to anon, authenticated;
-grant execute on all functions in schema extensions to anon, authenticated;
 
 select extensions.plan(9);
 
