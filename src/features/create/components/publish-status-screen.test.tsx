@@ -2,10 +2,19 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { SafeAreaTestProvider } from '@/test/safe-area';
+import { makeLostPost } from '@/test/poster-fixtures';
 import { setReducedMotionForTest } from '@/test/reanimated-mock';
 
 import { PublishStatusScreen } from './publish-status-screen';
 import type { PublishStatusScreenProps } from './publish-status-screen';
+
+jest.mock('@/features/poster/poster-success-block', () => {
+  const React = jest.requireActual<typeof import('react')>('react');
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    PosterSuccessBlock: () => React.createElement(View, { testID: 'mock-poster-block' }),
+  };
+});
 
 async function renderScreen(overrides: Partial<PublishStatusScreenProps> = {}) {
   const props: PublishStatusScreenProps = {
@@ -119,5 +128,33 @@ describe('PublishStatusScreen', () => {
 
     expect(props.onGoToMap).toHaveBeenCalledTimes(1);
     expect(props.onGoToProfile).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the poster block on lost success when the map snapshot is ready', async () => {
+    await renderScreen({
+      status: 'success',
+      posterMapImage: 'data:image/png;base64,MAP',
+      posterPost: makeLostPost(),
+    });
+    expect(screen.getByTestId('mock-poster-block')).toBeTruthy();
+  });
+
+  it('does not show the poster block without a map or for found success/publishing', async () => {
+    await renderScreen({ status: 'success', posterPost: makeLostPost() });
+    expect(screen.queryByTestId('mock-poster-block')).toBeNull();
+
+    await renderScreen({
+      status: 'success',
+      posterMapImage: 'data:image/png;base64,MAP',
+      posterPost: makeLostPost({ kind: 'found' }),
+    });
+    expect(screen.queryByTestId('mock-poster-block')).toBeNull();
+
+    await renderScreen({
+      status: 'publishing',
+      posterMapImage: 'data:image/png;base64,MAP',
+      posterPost: makeLostPost(),
+    });
+    expect(screen.queryByTestId('mock-poster-block')).toBeNull();
   });
 });

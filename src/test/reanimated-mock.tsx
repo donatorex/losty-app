@@ -79,6 +79,7 @@ export function cancelAnimation<T>(value: T) {
 
 export const Easing = {
   bezier: () => (value: number) => value,
+  linear: (value: number) => value,
 };
 
 export const FadeIn = {

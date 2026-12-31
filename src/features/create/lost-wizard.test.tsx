@@ -6,6 +6,7 @@ import { Image, StyleSheet } from 'react-native';
 
 import { createInitialLostForm, LOST_DEMO_CONTACTS } from '@/features/create/lost-form';
 import type { LostFormState, LostWizardStep } from '@/features/create/lost-form';
+import { preparePosterMapSafely } from '@/features/poster/poster-map';
 import { mockMapCanvasPropsRef } from '@/test/map-canvas-mock';
 import { resetLocalPostsFiles, seedMockPhoto } from '@/test/local-posts';
 import { SafeAreaTestProvider } from '@/test/safe-area';
@@ -15,6 +16,19 @@ import { colors } from '@/theme/tokens';
 import { LostWizard, PUBLISH_DURATION_MS } from './lost-wizard';
 
 jest.mock('@/features/map/map-canvas', () => jest.requireActual('@/test/map-canvas-mock'));
+
+jest.mock('@/features/poster/poster-map', () => ({
+  preparePosterMapSafely: jest.fn(),
+}));
+
+jest.mock('@/features/poster/poster-success-block', () => {
+  const React = jest.requireActual<typeof import('react')>('react');
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    PosterSuccessBlock: ({ post }: { post: { id: string } }) =>
+      React.createElement(View, { testID: 'mock-success-poster', accessibilityLabel: post.id }),
+  };
+});
 
 jest.mock('expo-image-picker', () => ({
   requestCameraPermissionsAsync: jest.fn(),
@@ -40,6 +54,10 @@ const picker = ImagePicker as unknown as {
 type ManipulateResult = { uri: string; width: number; height: number };
 type ManipulateMock = jest.Mock<(...args: unknown[]) => Promise<ManipulateResult>>;
 
+const preparePosterMapMock = preparePosterMapSafely as unknown as jest.Mock<
+  (location: { lng: number; lat: number }) => Promise<string | null>
+>;
+
 const manipulator = ImageManipulator as unknown as {
   manipulateAsync: ManipulateMock;
   SaveFormat: { JPEG: string };
@@ -59,6 +77,8 @@ beforeEach(() => {
   resetLocalPostsFiles();
   useMyPostsStore.getState().reset();
   mockMapCanvasPropsRef.current = null;
+  preparePosterMapMock.mockReset();
+  preparePosterMapMock.mockResolvedValue('data:image/png;base64,MAP');
   picker.requestCameraPermissionsAsync.mockReset();
   picker.requestMediaLibraryPermissionsAsync.mockReset();
   picker.launchCameraAsync.mockReset();
@@ -595,6 +615,7 @@ describe('LostWizard', () => {
       expect(screen.getByText('Объявление опубликовано')).toBeTruthy();
       expect(screen.getByText('Его уже видно на карте и в вашем профиле.')).toBeTruthy();
       expect(screen.getByTestId('publish-success')).toBeTruthy();
+      expect(screen.getByTestId('mock-success-poster')).toBeTruthy();
 
       const records = useMyPostsStore.getState().records;
       expect(records).toHaveLength(1);
@@ -612,6 +633,37 @@ describe('LostWizard', () => {
 
       expect(onGoToMap).toHaveBeenCalledWith(records[0].id);
       expect(onGoToProfile).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('shows success without a poster when the map snapshot is unavailable', async () => {
+    jest.useFakeTimers();
+
+    try {
+      preparePosterMapMock.mockResolvedValue(null);
+      const onGoToMap = jest.fn();
+      const onGoToProfile = jest.fn();
+
+      await renderWizard({
+        initialState: makeReadyState(),
+        initialStep: 'contacts',
+        onGoToMap,
+        onGoToProfile,
+      });
+
+      await fireEvent.press(screen.getByText('Опубликовать'));
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(PUBLISH_DURATION_MS);
+      });
+      await waitFor(() => {
+        expect(screen.getByTestId('publish-success')).toBeTruthy();
+      });
+
+      expect(preparePosterMapMock).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('mock-success-poster')).toBeNull();
+      expect(screen.queryByText('Не удалось подготовить постер. Попробуйте ещё раз.')).toBeNull();
     } finally {
       jest.useRealTimers();
     }

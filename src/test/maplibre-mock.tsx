@@ -27,3 +27,7 @@ export const Images = createMock('images');
 export const GeoJSONSource = createMock('source');
 export const Layer = createMock('layer');
 export const ViewAnnotation = createMock('view-annotation');
+
+export const StaticMapImageManager = {
+  createImage: async () => 'data:image/png;base64,AAAA',
+};

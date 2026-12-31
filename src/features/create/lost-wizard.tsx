@@ -1,8 +1,10 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import type { PostDetail } from '@/features/posts/post-detail';
 import type { Species } from '@/features/posts/sample-posts';
+import { preparePosterMapSafely } from '@/features/poster/poster-map';
 import { useMyPostsStore } from '@/stores/my-posts';
 import { buildLostPostDraft } from '@/features/create/publish-post';
 import {
@@ -54,10 +56,16 @@ export function LostWizard({
 }: LostWizardProps) {
   const publishPost = useMyPostsStore((state) => state.publish);
   const publishedPostIdRef = useRef<string | null>(null);
+  const [publishedPost, setPublishedPost] = useState<PostDetail | null>(null);
+  const [publishedMapImage, setPublishedMapImage] = useState<string | null>(null);
   const handlePublish = useCallback(
     async (formState: LostFormState) => {
-      const published = await publishPost(buildLostPostDraft(formState));
+      const draft = buildLostPostDraft(formState);
+      const mapPromise = preparePosterMapSafely({ lng: draft.lng, lat: draft.lat });
+      const [published, mapImage] = await Promise.all([publishPost(draft), mapPromise]);
       publishedPostIdRef.current = published.id;
+      setPublishedPost(published);
+      setPublishedMapImage(mapImage);
     },
     [publishPost],
   );
@@ -238,6 +246,8 @@ export function LostWizard({
         <PublishStatusScreen
           onGoToMap={handleGoToMap}
           onGoToProfile={handleGoToProfile}
+          posterMapImage={publishedMapImage}
+          posterPost={publishedPost}
           species={state.species}
           status={publishStatus}
         />

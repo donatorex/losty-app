@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
@@ -14,6 +14,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import FaceCat from '@/assets/faces/face-cat.svg';
 import FaceDog from '@/assets/faces/face-dog.svg';
+import { PosterSuccessBlock } from '@/features/poster/poster-success-block';
+import type { PostDetail } from '@/features/posts/post-detail';
 import type { Species } from '@/features/posts/sample-posts';
 import { hexToRgba } from '@/theme/color';
 import { easeOut, easeSheet } from '@/theme/easing';
@@ -42,6 +44,8 @@ export type PublishStatus = 'publishing' | 'success';
 export type PublishStatusScreenProps = {
   status: PublishStatus;
   species: Species | null;
+  posterPost?: PostDetail | null;
+  posterMapImage?: string | null;
   onGoToMap: () => void;
   onGoToProfile: () => void;
 };
@@ -348,10 +352,19 @@ function StatusActions({ onGoToMap, onGoToProfile }: StatusActionsProps) {
 export function PublishStatusScreen({
   status,
   species,
+  posterPost,
+  posterMapImage,
   onGoToMap,
   onGoToProfile,
 }: PublishStatusScreenProps) {
   const insets = useSafeAreaInsets();
+  const [posterHidden, setPosterHidden] = useState(false);
+  const handlePosterUnavailable = useCallback(() => setPosterHidden(true), []);
+  const poster =
+    posterPost?.kind === 'lost' && posterMapImage
+      ? { post: posterPost, mapImage: posterMapImage }
+      : null;
+  const showPoster = Boolean(poster && !posterHidden);
 
   if (status === 'publishing') {
     return (
@@ -380,13 +393,20 @@ export function PublishStatusScreen({
       style={[styles.root, { paddingTop: insets.top }]}
       testID="publish-success"
     >
-      <View style={styles.center}>
+      <View style={[styles.center, showPoster && styles.centerWithPoster]}>
         <View style={styles.hero}>
           <View style={styles.markSlot} testID="publish-mark-slot">
             <SuccessMark />
           </View>
           <SuccessText />
         </View>
+        {showPoster && poster ? (
+          <PosterSuccessBlock
+            mapImage={poster.mapImage}
+            onUnavailable={handlePosterUnavailable}
+            post={poster.post}
+          />
+        ) : null}
       </View>
       <StatusActions onGoToMap={onGoToMap} onGoToProfile={onGoToProfile} />
     </View>
@@ -404,6 +424,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: CENTER_PADDING_TOP,
     paddingHorizontal: 28,
+  },
+  centerWithPoster: {
+    paddingTop: 140,
   },
   hero: {
     width: '100%',
